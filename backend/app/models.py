@@ -1,8 +1,8 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, String, Text, func
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, Text, func
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
 class Base(DeclarativeBase):
@@ -23,9 +23,13 @@ class Plan(Base):
     starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     # Includes the organizer.
     max_participants: Mapped[int]
+    # Who created the plan. Set from the verified token.
+    organizer_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("profiles.id"), index=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+
+    organizer: Mapped["Profile"] = relationship()
 
 
 class Profile(Base):

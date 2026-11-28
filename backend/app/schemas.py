@@ -60,6 +60,15 @@ class PlanCreate(BaseModel):
         return value
 
 
+class OrganizerRead(BaseModel):
+    """What other users see about a plan's organizer: no email."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    display_name: str
+
+
 class PlanRead(BaseModel):
     """What the API returns."""
 
@@ -71,6 +80,7 @@ class PlanRead(BaseModel):
     location: str
     starts_at: datetime
     max_participants: int
+    organizer: OrganizerRead
     created_at: datetime
 
 

@@ -1,3 +1,4 @@
+import uuid
 from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -7,7 +8,8 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.models import Plan
+from app.models import Plan, Profile
+from tests.test_auth import USER_ID, claims, sign, supabase  # noqa: F401
 
 
 SAN_FRANCISCO = ZoneInfo("America/Los_Angeles")
@@ -35,13 +37,30 @@ def valid_plan(**overrides) -> dict:
     return plan
 
 
-def add_plan_directly(db: Session, title: str, starts_at: datetime) -> None:
-    # Bypasses the API, e.g. to create plans in the past.
-    db.add(Plan(title=title, location="Somewhere", starts_at=starts_at, max_participants=3))
+def bearer(user_id=USER_ID) -> dict:
+    return {"Authorization": f"Bearer {sign(claims(sub=str(user_id), email='private@example.com'))}"}
+
+
+def add_profile(db: Session, user_id=USER_ID, display_name: str = "Ali") -> None:
+    db.merge(Profile(id=user_id, display_name=display_name))
     db.commit()
 
 
-def test_create_plan_returns_201_with_server_fields(client: TestClient):
+@pytest.fixture
+def signed_in(client: TestClient, supabase: None, db_session: Session) -> None:
+    # Every request from `client` comes from a logged-in user with a profile.
+    add_profile(db_session)
+    client.headers.update(bearer())
+
+
+def add_plan_directly(db: Session, title: str, starts_at: datetime) -> None:
+    # Bypasses the API, e.g. to create plans in the past.
+    add_profile(db)
+    db.add(Plan(title=title, location="Somewhere", starts_at=starts_at, max_participants=3, organizer_id=USER_ID))
+    db.commit()
+
+
+def test_create_plan_returns_201_with_server_fields(client: TestClient, signed_in: None):
     response = client.post("/plans", json=valid_plan())
 
     assert response.status_code == 201
@@ -52,7 +71,7 @@ def test_create_plan_returns_201_with_server_fields(client: TestClient):
     assert body["created_at"]
 
 
-def test_created_plan_is_stored_and_listed(client: TestClient, db_session: Session):
+def test_created_plan_is_stored_and_listed(client: TestClient, signed_in: None, db_session: Session):
     created = client.post("/plans", json=valid_plan()).json()
 
     assert db_session.scalar(select(func.count()).select_from(Plan)) == 1
@@ -60,14 +79,14 @@ def test_created_plan_is_stored_and_listed(client: TestClient, db_session: Sessi
     assert [plan["id"] for plan in listed] == [created["id"]]
 
 
-def test_title_and_location_whitespace_is_stripped(client: TestClient):
+def test_title_and_location_whitespace_is_stripped(client: TestClient, signed_in: None):
     body = client.post("/plans", json=valid_plan(title="  Coffee  ", location=" Polk St ")).json()
 
     assert body["title"] == "Coffee"
     assert body["location"] == "Polk St"
 
 
-def test_description_is_optional(client: TestClient):
+def test_description_is_optional(client: TestClient, signed_in: None):
     plan = valid_plan()
     del plan["description"]
 
@@ -88,9 +107,10 @@ def test_list_shows_only_upcoming_plans_soonest_first(client: TestClient, db_ses
 
 
 def test_list_returns_at_most_50_plans(client: TestClient, db_session: Session):
+    add_profile(db_session)
     for i in range(51):
         db_session.add(
-            Plan(title=f"plan {i}", location="x", starts_at=in_days(1 + i), max_participants=2)
+            Plan(title=f"plan {i}", location="x", starts_at=in_days(1 + i), max_participants=2, organizer_id=USER_ID)
         )
     db_session.commit()
 
@@ -116,7 +136,7 @@ def test_list_returns_at_most_50_plans(client: TestClient, db_session: Session):
     ],
 )
 def test_invalid_plans_are_rejected_and_not_stored(
-    client: TestClient, db_session: Session, overrides: dict, bad_field: str
+    client: TestClient, signed_in: None, db_session: Session, overrides: dict, bad_field: str
 ):
     response = client.post("/plans", json=valid_plan(**overrides))
 
@@ -125,7 +145,7 @@ def test_invalid_plans_are_rejected_and_not_stored(
     assert db_session.scalar(select(func.count()).select_from(Plan)) == 0
 
 
-def test_missing_required_field_is_rejected(client: TestClient):
+def test_missing_required_field_is_rejected(client: TestClient, signed_in: None):
     plan = valid_plan()
     del plan["location"]
 
@@ -135,14 +155,15 @@ def test_missing_required_field_is_rejected(client: TestClient):
 
 
 def test_database_rejects_invalid_group_size_even_without_the_api(db_session: Session):
-    db_session.add(Plan(title="too big", location="x", starts_at=in_days(1), max_participants=9))
+    add_profile(db_session)
+    db_session.add(Plan(title="too big", location="x", starts_at=in_days(1), max_participants=9, organizer_id=USER_ID))
 
     with pytest.raises(IntegrityError, match="max_participants_range"):
         db_session.commit()
     db_session.rollback()
 
 
-def test_get_plan_by_id(client: TestClient):
+def test_get_plan_by_id(client: TestClient, signed_in: None):
     created = client.post("/plans", json=valid_plan()).json()
 
     response = client.get(f"/plans/{created['id']}")
@@ -192,14 +213,14 @@ def test_cors_rejects_other_origins(client: TestClient):
     ],
 )
 def test_start_time_must_be_between_9_and_19_in_san_francisco(
-    client: TestClient, starts_at: datetime, allowed: bool
+    client: TestClient, signed_in: None, starts_at: datetime, allowed: bool
 ):
     response = client.post("/plans", json=valid_plan(starts_at=starts_at.isoformat()))
 
     assert response.status_code == (201 if allowed else 422)
 
 
-def test_allowed_hours_use_san_francisco_time_not_the_clients_timezone(client: TestClient):
+def test_allowed_hours_use_san_francisco_time_not_the_clients_timezone(client: TestClient, signed_in: None):
     # 15:00 in Berlin is 6:00 in San Francisco, so it's rejected...
     berlin_afternoon = sf_time(6).astimezone(ZoneInfo("Europe/Berlin"))
     assert client.post("/plans", json=valid_plan(starts_at=berlin_afternoon.isoformat())).status_code == 422
@@ -207,3 +228,74 @@ def test_allowed_hours_use_san_francisco_time_not_the_clients_timezone(client: T
     # ...while the same SF afternoon is accepted however it's written, e.g. in UTC.
     sf_afternoon_in_utc = sf_time(15).astimezone(UTC)
     assert client.post("/plans", json=valid_plan(starts_at=sf_afternoon_in_utc.isoformat())).status_code == 201
+
+
+# --- Organizers and who may create plans ---
+
+OTHER_USER_ID = uuid.UUID("7f3a1c2e-0000-4000-8000-000000000002")
+
+
+def test_creating_a_plan_needs_a_token(client: TestClient, supabase: None, db_session: Session):
+    response = client.post("/plans", json=valid_plan())
+
+    assert response.status_code == 401
+    assert db_session.scalar(select(func.count()).select_from(Plan)) == 0
+
+
+def test_creating_a_plan_needs_a_profile(client: TestClient, supabase: None, db_session: Session):
+    response = client.post("/plans", json=valid_plan(), headers=bearer())
+
+    assert response.status_code == 403
+    assert db_session.scalar(select(func.count()).select_from(Plan)) == 0
+
+
+def test_organizer_comes_from_the_token(client: TestClient, supabase: None, db_session: Session):
+    add_profile(db_session, USER_ID, "Ali")
+    add_profile(db_session, OTHER_USER_ID, "Sam")
+
+    response = client.post("/plans", json=valid_plan(), headers=bearer(OTHER_USER_ID))
+
+    assert response.status_code == 201
+    assert response.json()["organizer"] == {"id": str(OTHER_USER_ID), "display_name": "Sam"}
+
+
+def test_client_cannot_choose_the_organizer(client: TestClient, signed_in: None, db_session: Session):
+    add_profile(db_session, OTHER_USER_ID, "Sam")
+
+    response = client.post("/plans", json=valid_plan(organizer_id=str(OTHER_USER_ID)))
+
+    assert response.status_code == 422
+    assert db_session.scalar(select(func.count()).select_from(Plan)) == 0
+
+
+def test_plans_show_the_organizers_name_but_not_their_email(client: TestClient, signed_in: None):
+    created = client.post("/plans", json=valid_plan()).json()
+
+    listed = client.get("/plans").json()[0]
+    single = client.get(f"/plans/{created['id']}").json()
+
+    for plan in (created, listed, single):
+        assert plan["organizer"] == {"id": str(USER_ID), "display_name": "Ali"}
+    assert "private@example.com" not in str(listed) + str(single)
+
+
+def test_database_rejects_a_plan_without_a_real_organizer(db_session: Session):
+    db_session.add(Plan(title="orphan", location="x", starts_at=in_days(1), max_participants=3, organizer_id=OTHER_USER_ID))
+
+    with pytest.raises(IntegrityError, match="organizer_id"):
+        db_session.commit()
+    db_session.rollback()
+
+
+def test_cors_allows_the_authorization_header(client: TestClient):
+    response = client.options(
+        "/plans",
+        headers={
+            "Origin": "http://localhost:8081",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "authorization, content-type",
+        },
+    )
+
+    assert response.status_code == 200
+    assert "authorization" in response.headers["access-control-allow-headers"].lower()
