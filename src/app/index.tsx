@@ -3,6 +3,7 @@ import { router } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { API_URL } from "@/api/client";
+import { useAuth } from "@/auth/auth-context";
 import { Screen } from "@/components/screen";
 import { colors, textStyles } from "@/constants/theme";
 
@@ -11,6 +12,8 @@ import { colors, textStyles } from "@/constants/theme";
 const PLANS_ENABLED = API_URL !== undefined;
 
 export default function HomeScreen() {
+  const { isAvailable, isLoading, session } = useAuth();
+
   return (
     <Screen title="Home">
       <Text style={textStyles.title}>Serendipity</Text>
@@ -45,6 +48,18 @@ export default function HomeScreen() {
           </>
         ) : null}
       </View>
+
+      {PLANS_ENABLED && isAvailable && !isLoading ? (
+        <Pressable
+          accessibilityRole="link"
+          onPress={() => router.push("/sign-in")}
+          style={styles.account}
+        >
+          <Text style={textStyles.hint}>
+            {session ? `Signed in as ${session.user.email}` : "Sign in or create an account"}
+          </Text>
+        </Pressable>
+      ) : null}
     </Screen>
   );
 }
@@ -93,5 +108,10 @@ const styles = StyleSheet.create({
   },
   cardTitlePrimary: {
     color: colors.accent,
+  },
+  account: {
+    alignSelf: "center",
+    marginTop: 16,
+    padding: 8,
   },
 });
