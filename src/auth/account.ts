@@ -20,6 +20,15 @@ export async function signUp(email: string, password: string): Promise<{ needsCo
   return { needsConfirmation: data.session === null };
 }
 
+// Supabase refreshes the session first if the access token has expired.
+export async function getAccessToken(): Promise<string | null> {
+  if (!supabase) {
+    return null;
+  }
+  const { data } = await supabase.auth.getSession();
+  return data.session?.access_token ?? null;
+}
+
 export async function signOut(): Promise<void> {
   const { error } = await client().auth.signOut();
   if (error) {

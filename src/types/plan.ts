@@ -9,7 +9,14 @@ export type Plan = {
   location: string;
   starts_at: string; // ISO 8601 in UTC, e.g. "2026-11-14T23:00:00Z"
   max_participants: number; // includes the organizer
+  organizer: Organizer;
   created_at: string;
+};
+
+// OrganizerRead: what everyone can see about a plan's organizer.
+export type Organizer = {
+  id: string;
+  display_name: string;
 };
 
 // PlanCreate: what the API accepts.

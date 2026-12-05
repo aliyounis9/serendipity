@@ -1,14 +1,19 @@
 import { AuthApiError, AuthRetryableFetchError } from "@supabase/supabase-js";
 
-import { authErrorMessage, signIn, signUp } from "@/auth/account";
+import { authErrorMessage, getAccessToken, signIn, signUp } from "@/auth/account";
 import { supabase } from "@/auth/supabase";
 
 // Fake Supabase client. Each test sets what it returns.
 jest.mock("@/auth/supabase", () => ({
-  supabase: { auth: { signInWithPassword: jest.fn(), signUp: jest.fn(), signOut: jest.fn() } },
+  supabase: {
+    auth: { signInWithPassword: jest.fn(), signUp: jest.fn(), signOut: jest.fn(), getSession: jest.fn() },
+  },
 }));
 
-const auth = supabase!.auth as unknown as Record<"signInWithPassword" | "signUp", jest.Mock>;
+const auth = supabase!.auth as unknown as Record<
+  "signInWithPassword" | "signUp" | "getSession",
+  jest.Mock
+>;
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -47,6 +52,18 @@ test("signUp doesn't need confirmation when Supabase signs the user in", async (
   });
 
   expect(await signUp("ali@example.com", "a-good-password")).toEqual({ needsConfirmation: false });
+});
+
+test("getAccessToken returns the current session's token", async () => {
+  auth.getSession.mockResolvedValue({ data: { session: { access_token: "token-123" } }, error: null });
+
+  expect(await getAccessToken()).toBe("token-123");
+});
+
+test("getAccessToken returns null when signed out", async () => {
+  auth.getSession.mockResolvedValue({ data: { session: null }, error: null });
+
+  expect(await getAccessToken()).toBeNull();
 });
 
 describe("authErrorMessage", () => {

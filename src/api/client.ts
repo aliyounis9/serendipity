@@ -1,4 +1,6 @@
+import { getAccessToken } from "@/auth/account";
 import type { NewPlan, PlaceSuggestion, Plan } from "@/types/plan";
+import type { Me, ProfileUpdate } from "@/types/profile";
 
 // Set in .env.local for local development (see .env.example).
 // When it's missing (e.g. the deployed site), plan features are turned off.
@@ -6,7 +8,14 @@ export const API_URL = process.env.EXPO_PUBLIC_API_URL || undefined;
 
 const TIMEOUT_MS = 10_000;
 
-export type ApiErrorKind = "not_configured" | "network" | "validation" | "not_found" | "server";
+export type ApiErrorKind =
+  | "not_configured"
+  | "network"
+  | "unauthenticated"
+  | "forbidden"
+  | "validation"
+  | "not_found"
+  | "server";
 
 export class ApiError extends Error {
   constructor(
@@ -29,11 +38,23 @@ export function fetchPlan(id: string, apiUrl = API_URL): Promise<Plan> {
 }
 
 export function createPlan(plan: NewPlan, apiUrl = API_URL): Promise<Plan> {
-  return request<Plan>(apiUrl, "/plans", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(plan),
-  });
+  return request<Plan>(apiUrl, "/plans", { method: "POST", body: plan });
+}
+
+// null means the user is signed in but hasn't set up a profile yet.
+export async function fetchMe(apiUrl = API_URL): Promise<Me | null> {
+  try {
+    return await request<Me>(apiUrl, "/me");
+  } catch (error) {
+    if (error instanceof ApiError && error.kind === "not_found") {
+      return null;
+    }
+    throw error;
+  }
+}
+
+export function updateMe(profile: ProfileUpdate, apiUrl = API_URL): Promise<Me> {
+  return request<Me>(apiUrl, "/me", { method: "PUT", body: profile });
 }
 
 // Location suggestions. Our backend calls Google, so the API key never
@@ -42,9 +63,28 @@ export function fetchPlaceSuggestions(query: string, apiUrl = API_URL): Promise<
   return request<PlaceSuggestion[]>(apiUrl, `/places/autocomplete?q=${encodeURIComponent(query)}`);
 }
 
-async function request<T>(apiUrl: string | undefined, path: string, init?: RequestInit): Promise<T> {
+type RequestOptions = {
+  method?: "GET" | "POST" | "PUT";
+  body?: unknown;
+};
+
+async function request<T>(
+  apiUrl: string | undefined,
+  path: string,
+  { method = "GET", body }: RequestOptions = {},
+): Promise<T> {
   if (!apiUrl) {
     throw new ApiError("not_configured", "Plans aren't available in this version of the app.");
+  }
+
+  const headers: Record<string, string> = {};
+  if (body !== undefined) {
+    headers["Content-Type"] = "application/json";
+  }
+  // Only sent to our own backend, which verifies it. Public endpoints just ignore it.
+  const token = await getAccessToken();
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
   }
 
   // Abort the request if the server doesn't answer, instead of waiting forever.
@@ -53,7 +93,12 @@ async function request<T>(apiUrl: string | undefined, path: string, init?: Reque
 
   let response: Response;
   try {
-    response = await fetch(`${apiUrl}${path}`, { ...init, signal: controller.signal });
+    response = await fetch(`${apiUrl}${path}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: controller.signal,
+    });
   } catch {
     // fetch only rejects when no response arrived: server down, no network,
     // CORS blocked, or our timeout.
@@ -67,6 +112,19 @@ async function request<T>(apiUrl: string | undefined, path: string, init?: Reque
 
   if (response.ok) {
     return (await response.json()) as T;
+  }
+  if (response.status === 401) {
+    // Missing, expired or rejected token. Retrying with the same one won't help.
+    throw new ApiError("unauthenticated", "Please sign in to continue.");
+  }
+  if (response.status === 403) {
+    // Our backend's 403 messages are written for users, e.g. "Set up your profile…".
+    const body = await response.json().catch(() => null);
+    const detail = (body as { detail?: unknown } | null)?.detail;
+    throw new ApiError(
+      "forbidden",
+      typeof detail === "string" ? detail : "You don't have permission to do that.",
+    );
   }
   if (response.status === 422) {
     const body = await response.json().catch(() => null);

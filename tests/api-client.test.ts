@@ -1,5 +1,19 @@
-import { ApiError, createPlan, fetchPlaceSuggestions, fetchPlan, fetchPlans } from "@/api/client";
+import {
+  ApiError,
+  createPlan,
+  fetchMe,
+  fetchPlaceSuggestions,
+  fetchPlan,
+  fetchPlans,
+  updateMe,
+} from "@/api/client";
+import { getAccessToken } from "@/auth/account";
 import type { NewPlan, Plan } from "@/types/plan";
+import type { Me } from "@/types/profile";
+
+// Each test decides whether someone is signed in.
+jest.mock("@/auth/account", () => ({ getAccessToken: jest.fn() }));
+const getAccessTokenMock = jest.mocked(getAccessToken);
 
 const API = "http://api.test";
 
@@ -10,7 +24,15 @@ const plan: Plan = {
   location: "2340 Polk St",
   starts_at: "2030-01-01T23:00:00Z",
   max_participants: 3,
+  organizer: { id: "77b85c8d-baf3-434c-8ebd-01f187aa57f2", display_name: "Ali" },
   created_at: "2029-12-31T10:00:00Z",
+};
+
+const me: Me = {
+  id: "77b85c8d-baf3-434c-8ebd-01f187aa57f2",
+  email: "ali@example.com",
+  display_name: "Ali",
+  bio: null,
 };
 
 const newPlan: NewPlan = {
@@ -30,6 +52,8 @@ const fetchMock = jest.fn();
 beforeEach(() => {
   fetchMock.mockReset();
   globalThis.fetch = fetchMock;
+  getAccessTokenMock.mockReset();
+  getAccessTokenMock.mockResolvedValue(null);
 });
 
 async function caught(promise: Promise<unknown>): Promise<ApiError> {
@@ -54,6 +78,7 @@ describe("fetchPlans", () => {
 
     expect(error.kind).toBe("not_configured");
     expect(fetchMock).not.toHaveBeenCalled();
+    expect(getAccessTokenMock).not.toHaveBeenCalled();
   });
 
   test("turns an unreachable server into a network error", async () => {
@@ -72,7 +97,7 @@ describe("fetchPlans", () => {
     );
 
     const pending = caught(fetchPlans(API));
-    jest.advanceTimersByTime(10_000);
+    await jest.advanceTimersByTimeAsync(10_000);
 
     expect((await pending).kind).toBe("network");
     jest.useRealTimers();
@@ -129,6 +154,95 @@ describe("createPlan", () => {
       title: "String should have at least 1 character",
       starts_at: "must be in the future",
     });
+  });
+});
+
+describe("access token", () => {
+  test("public requests still work when signed out, without an Authorization header", async () => {
+    fetchMock.mockReturnValue(respond(200, [plan]));
+
+    await expect(fetchPlans(API)).resolves.toEqual([plan]);
+    expect(fetchMock.mock.calls[0][1].headers).not.toHaveProperty("Authorization");
+  });
+
+  test("is sent as a Bearer token when signed in", async () => {
+    getAccessTokenMock.mockResolvedValue("token-123");
+    fetchMock.mockReturnValue(respond(201, plan));
+
+    await createPlan(newPlan, API);
+
+    expect(fetchMock.mock.calls[0][1].headers).toEqual({
+      "Content-Type": "application/json",
+      Authorization: "Bearer token-123",
+    });
+  });
+
+  test("is read again for every request, so a refreshed token is used", async () => {
+    getAccessTokenMock.mockResolvedValueOnce("old-token").mockResolvedValueOnce("new-token");
+    fetchMock.mockImplementation(() => respond(200, [plan]));
+
+    await fetchPlans(API);
+    await fetchPlans(API);
+
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe("Bearer old-token");
+    expect(fetchMock.mock.calls[1][1].headers.Authorization).toBe("Bearer new-token");
+  });
+
+  test("a 401 becomes unauthenticated", async () => {
+    fetchMock.mockReturnValue(respond(401, { detail: "Not authenticated" }));
+
+    const error = await caught(createPlan(newPlan, API));
+
+    expect(error.kind).toBe("unauthenticated");
+    expect(error.message).toBe("Please sign in to continue.");
+  });
+
+  test("a 403 becomes forbidden with the server's reason", async () => {
+    fetchMock.mockReturnValue(
+      respond(403, { detail: "Set up your profile before creating a plan" }),
+    );
+
+    const error = await caught(createPlan(newPlan, API));
+
+    expect(error.kind).toBe("forbidden");
+    expect(error.message).toBe("Set up your profile before creating a plan");
+  });
+});
+
+describe("fetchMe", () => {
+  test("GETs /me and returns the profile", async () => {
+    getAccessTokenMock.mockResolvedValue("token-123");
+    fetchMock.mockReturnValue(respond(200, me));
+
+    await expect(fetchMe(API)).resolves.toEqual(me);
+    expect(fetchMock.mock.calls[0][0]).toBe("http://api.test/me");
+  });
+
+  test("returns null when the profile isn't set up yet", async () => {
+    getAccessTokenMock.mockResolvedValue("token-123");
+    fetchMock.mockReturnValue(respond(404, { detail: "Profile not set up" }));
+
+    await expect(fetchMe(API)).resolves.toBeNull();
+  });
+
+  test("still fails when signed out", async () => {
+    fetchMock.mockReturnValue(respond(401, { detail: "Not authenticated" }));
+
+    expect((await caught(fetchMe(API))).kind).toBe("unauthenticated");
+  });
+});
+
+describe("updateMe", () => {
+  test("PUTs the profile as JSON", async () => {
+    getAccessTokenMock.mockResolvedValue("token-123");
+    fetchMock.mockReturnValue(respond(200, me));
+    const changes = { display_name: "Ali", bio: "New in SF" };
+
+    await expect(updateMe(changes, API)).resolves.toEqual(me);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("http://api.test/me");
+    expect(init.method).toBe("PUT");
+    expect(JSON.parse(init.body)).toEqual(changes);
   });
 });
 

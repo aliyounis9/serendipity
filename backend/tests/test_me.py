@@ -95,3 +95,17 @@ def test_users_only_see_and_change_their_own_profile(client: TestClient, supabas
 
 def test_email_is_not_stored_in_our_database():
     assert "email" not in [column.name for column in inspect(Profile).columns]
+
+
+def test_cors_allows_the_app_to_put_its_profile(client: TestClient):
+    response = client.options(
+        "/me",
+        headers={
+            "Origin": "http://localhost:8081",
+            "Access-Control-Request-Method": "PUT",
+            "Access-Control-Request-Headers": "authorization, content-type",
+        },
+    )
+
+    assert response.status_code == 200
+    assert "PUT" in response.headers["access-control-allow-methods"]
