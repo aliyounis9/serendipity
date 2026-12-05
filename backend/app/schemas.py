@@ -60,8 +60,8 @@ class PlanCreate(BaseModel):
         return value
 
 
-class OrganizerRead(BaseModel):
-    """What other users see about a plan's organizer: no email."""
+class PersonRead(BaseModel):
+    """What other users see about someone in a plan: no email."""
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -80,7 +80,9 @@ class PlanRead(BaseModel):
     location: str
     starts_at: datetime
     max_participants: int
-    organizer: OrganizerRead
+    organizer: PersonRead
+    # Includes the organizer, in the order people joined.
+    participants: list[PersonRead]
     created_at: datetime
 
 

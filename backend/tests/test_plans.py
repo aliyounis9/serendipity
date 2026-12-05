@@ -4,11 +4,11 @@ from zoneinfo import ZoneInfo
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import func, select
+from sqlalchemy import func, insert, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.models import Plan, Profile
+from app.models import Plan, PlanParticipant, Profile
 from tests.test_auth import USER_ID, claims, sign, supabase  # noqa: F401
 
 
@@ -41,7 +41,7 @@ def bearer(user_id=USER_ID) -> dict:
     return {"Authorization": f"Bearer {sign(claims(sub=str(user_id), email='private@example.com'))}"}
 
 
-def add_profile(db: Session, user_id=USER_ID, display_name: str = "Ali") -> None:
+def add_profile(db: Session, user_id=USER_ID, display_name: str = "Person 1") -> None:
     db.merge(Profile(id=user_id, display_name=display_name))
     db.commit()
 
@@ -53,11 +53,21 @@ def signed_in(client: TestClient, supabase: None, db_session: Session) -> None:
     client.headers.update(bearer())
 
 
-def add_plan_directly(db: Session, title: str, starts_at: datetime) -> None:
+def add_plan_directly(db: Session, title: str, starts_at: datetime) -> uuid.UUID:
     # Bypasses the API, e.g. to create plans in the past.
     add_profile(db)
-    db.add(Plan(title=title, location="Somewhere", starts_at=starts_at, max_participants=3, organizer_id=USER_ID))
+    organizer = db.get(Profile, USER_ID)
+    plan = Plan(
+        title=title,
+        location="Somewhere",
+        starts_at=starts_at,
+        max_participants=3,
+        organizer=organizer,
+        participants=[organizer],
+    )
+    db.add(plan)
     db.commit()
+    return plan.id
 
 
 def test_create_plan_returns_201_with_server_fields(client: TestClient, signed_in: None):
@@ -250,17 +260,17 @@ def test_creating_a_plan_needs_a_profile(client: TestClient, supabase: None, db_
 
 
 def test_organizer_comes_from_the_token(client: TestClient, supabase: None, db_session: Session):
-    add_profile(db_session, USER_ID, "Ali")
-    add_profile(db_session, OTHER_USER_ID, "Sam")
+    add_profile(db_session, USER_ID, "Person 1")
+    add_profile(db_session, OTHER_USER_ID, "Person 2")
 
     response = client.post("/plans", json=valid_plan(), headers=bearer(OTHER_USER_ID))
 
     assert response.status_code == 201
-    assert response.json()["organizer"] == {"id": str(OTHER_USER_ID), "display_name": "Sam"}
+    assert response.json()["organizer"] == {"id": str(OTHER_USER_ID), "display_name": "Person 2"}
 
 
 def test_client_cannot_choose_the_organizer(client: TestClient, signed_in: None, db_session: Session):
-    add_profile(db_session, OTHER_USER_ID, "Sam")
+    add_profile(db_session, OTHER_USER_ID, "Person 2")
 
     response = client.post("/plans", json=valid_plan(organizer_id=str(OTHER_USER_ID)))
 
@@ -275,7 +285,7 @@ def test_plans_show_the_organizers_name_but_not_their_email(client: TestClient, 
     single = client.get(f"/plans/{created['id']}").json()
 
     for plan in (created, listed, single):
-        assert plan["organizer"] == {"id": str(USER_ID), "display_name": "Ali"}
+        assert plan["organizer"] == {"id": str(USER_ID), "display_name": "Person 1"}
     assert "private@example.com" not in str(listed) + str(single)
 
 
@@ -284,6 +294,29 @@ def test_database_rejects_a_plan_without_a_real_organizer(db_session: Session):
 
     with pytest.raises(IntegrityError, match="organizer_id"):
         db_session.commit()
+    db_session.rollback()
+
+
+def test_the_organizer_is_the_first_participant(client: TestClient, signed_in: None, db_session: Session):
+    created = client.post("/plans", json=valid_plan()).json()
+
+    rows = db_session.execute(select(PlanParticipant.plan_id, PlanParticipant.profile_id)).all()
+    assert rows == [(uuid.UUID(created["id"]), USER_ID)]
+
+
+def test_rejected_plans_leave_no_participants(client: TestClient, signed_in: None, db_session: Session):
+    client.post("/plans", json=valid_plan(title=""))
+
+    assert db_session.scalar(select(func.count()).select_from(PlanParticipant)) == 0
+
+
+def test_database_rejects_the_same_person_twice_in_a_plan(
+    client: TestClient, signed_in: None, db_session: Session
+):
+    created = client.post("/plans", json=valid_plan()).json()
+
+    with pytest.raises(IntegrityError, match="plan_participants_pkey"):
+        db_session.execute(insert(PlanParticipant).values(plan_id=created["id"], profile_id=USER_ID))
     db_session.rollback()
 
 

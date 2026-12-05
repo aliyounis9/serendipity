@@ -30,6 +30,21 @@ class Plan(Base):
     )
 
     organizer: Mapped["Profile"] = relationship()
+    # Linked through plan_participants, in the order people joined.
+    participants: Mapped[list["Profile"]] = relationship(
+        secondary="plan_participants", order_by="PlanParticipant.joined_at"
+    )
+
+
+class PlanParticipant(Base):
+    __tablename__ = "plan_participants"
+
+    # Together the primary key, so nobody can be in the same plan twice.
+    plan_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("plans.id"), primary_key=True)
+    profile_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("profiles.id"), primary_key=True)
+    joined_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
 
 
 class Profile(Base):
