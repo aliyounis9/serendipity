@@ -38,6 +38,7 @@ export default function SignInScreen() {
         <Text style={textStyles.heading}>You&apos;re signed in</Text>
         <Text style={textStyles.body}>{session.user.email}</Text>
         {error ? <Text style={styles.error}>{error}</Text> : null}
+        <Button title="Edit profile" onPress={() => router.push("/profile")} />
         <Button
           title="Sign out"
           variant="secondary"

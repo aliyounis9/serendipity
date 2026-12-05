@@ -1,8 +1,9 @@
-import { router } from "expo-router";
-import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useState } from "react";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 
-import { ApiError, createPlan } from "@/api/client";
+import { ApiError, createPlan, fetchMe } from "@/api/client";
+import { useAuth } from "@/auth/auth-context";
 import { Button } from "@/components/button";
 import { DateTimeInput } from "@/components/date-time-input";
 import { Field, Input } from "@/components/field";
@@ -27,6 +28,34 @@ import type { Plan } from "@/types/plan";
 const GROUP_SIZES = [2, 3, 4, 5];
 
 export default function CreatePlanScreen() {
+  const { isAvailable, isLoading: isAuthLoading, session } = useAuth();
+  const userId = session?.user.id;
+  const [profileCheck, setProfileCheck] = useState<{ userId: string; hasProfile: boolean } | null>(
+    null,
+  );
+  const [profileError, setProfileError] = useState<string | null>(null);
+
+  const checkProfile = useCallback(async () => {
+    if (!userId) {
+      return;
+    }
+    setProfileError(null);
+    try {
+      const me = await fetchMe();
+      setProfileCheck({ userId, hasProfile: me !== null });
+    } catch (caught) {
+      setProfileError(caught instanceof ApiError ? caught.message : "Something went wrong.");
+    }
+  }, [userId]);
+
+  // Checked every time the screen comes into view, so coming back from the
+  // profile screen shows the form.
+  useFocusEffect(
+    useCallback(() => {
+      checkProfile();
+    }, [checkProfile]),
+  );
+
   const [form, setForm] = useState<PlanForm>(() => ({
     title: "",
     description: "",
@@ -84,6 +113,63 @@ export default function CreatePlanScreen() {
           onPress={() => router.replace({ pathname: "/plans/[id]", params: { id: created.id } })}
         />
         <Button title="Explore plans" variant="secondary" onPress={() => router.replace("/plans")} />
+      </Screen>
+    );
+  }
+
+  if (!isAvailable) {
+    return (
+      <Screen title="Create a Plan">
+        <Text style={textStyles.body}>
+          Creating plans needs an account, and sign-in isn&apos;t available in this version of the
+          app.
+        </Text>
+      </Screen>
+    );
+  }
+
+  if (!session) {
+    return (
+      <Screen title="Create a Plan">
+        {isAuthLoading ? null : (
+          <>
+            <Text style={textStyles.heading}>Sign in to create a plan</Text>
+            <Text style={textStyles.body}>
+              Plans show who&apos;s organizing, so you need an account first.
+            </Text>
+            <Button title="Sign in" onPress={() => router.push("/sign-in")} />
+          </>
+        )}
+      </Screen>
+    );
+  }
+
+  if (profileError) {
+    return (
+      <Screen title="Create a Plan">
+        <Text style={textStyles.body}>{profileError}</Text>
+        <Button title="Try again" variant="secondary" onPress={checkProfile} />
+      </Screen>
+    );
+  }
+
+  if (!profileCheck || profileCheck.userId !== userId) {
+    return (
+      <Screen title="Create a Plan">
+        <ActivityIndicator color={colors.accent} style={styles.loading} />
+      </Screen>
+    );
+  }
+
+  if (!profileCheck.hasProfile) {
+    return (
+      <Screen title="Create a Plan">
+        <Text style={textStyles.heading}>Set up your profile</Text>
+        <Text style={textStyles.body}>
+          Add a display name first. It&apos;s shown on your plans so people know who&apos;s
+          organizing.
+        </Text>
+        <Button title="Set up profile" onPress={() => router.push("/profile")} />
       </Screen>
     );
   }
@@ -171,6 +257,9 @@ export default function CreatePlanScreen() {
 }
 
 const styles = StyleSheet.create({
+  loading: {
+    marginTop: 24,
+  },
   multiline: {
     minHeight: 88,
     textAlignVertical: "top",
