@@ -9,12 +9,13 @@ export type Plan = {
   location: string;
   starts_at: string; // ISO 8601 in UTC, e.g. "2026-11-14T23:00:00Z"
   max_participants: number; // includes the organizer
-  organizer: Organizer;
+  organizer: Person;
+  participants: Person[]; // includes the organizer, in the order people joined
   created_at: string;
 };
 
-// OrganizerRead: what everyone can see about a plan's organizer.
-export type Organizer = {
+// PersonRead: what everyone can see about someone in a plan.
+export type Person = {
   id: string;
   display_name: string;
 };

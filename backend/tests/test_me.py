@@ -11,13 +11,13 @@ from tests.test_auth import USER_ID, claims, sign, supabase  # noqa: F401
 OTHER_USER_ID = uuid.UUID("7f3a1c2e-0000-4000-8000-000000000002")
 
 
-def headers(user_id: uuid.UUID = USER_ID, email: str = "ali@example.com") -> dict:
+def headers(user_id: uuid.UUID = USER_ID, email: str = "person1@example.com") -> dict:
     return {"Authorization": f"Bearer {sign(claims(sub=str(user_id), email=email))}"}
 
 
 def test_needs_a_token(client: TestClient, supabase: None):
     assert client.get("/me").status_code == 401
-    assert client.put("/me", json={"display_name": "Ali"}).status_code == 401
+    assert client.put("/me", json={"display_name": "Person 1"}).status_code == 401
 
 
 def test_404_until_the_profile_is_set_up(client: TestClient, supabase: None):
@@ -28,16 +28,16 @@ def test_404_until_the_profile_is_set_up(client: TestClient, supabase: None):
 
 
 def test_put_creates_the_profile(client: TestClient, supabase: None):
-    response = client.put("/me", headers=headers(), json={"display_name": " Ali ", "bio": "New in SF"})
+    response = client.put("/me", headers=headers(), json={"display_name": " Person 1 ", "bio": "New in SF"})
 
-    expected = {"id": str(USER_ID), "email": "ali@example.com", "display_name": "Ali", "bio": "New in SF"}
+    expected = {"id": str(USER_ID), "email": "person1@example.com", "display_name": "Person 1", "bio": "New in SF"}
     assert response.status_code == 200
     assert response.json() == expected
     assert client.get("/me", headers=headers()).json() == expected
 
 
 def test_put_updates_the_existing_profile(client: TestClient, supabase: None, db_session: Session):
-    client.put("/me", headers=headers(), json={"display_name": "Ali", "bio": "New in SF"})
+    client.put("/me", headers=headers(), json={"display_name": "Person 1", "bio": "New in SF"})
 
     response = client.put("/me", headers=headers(), json={"display_name": "Alex"})
 
@@ -47,7 +47,7 @@ def test_put_updates_the_existing_profile(client: TestClient, supabase: None, db
 
 
 def test_sending_the_same_put_twice_is_safe(client: TestClient, supabase: None, db_session: Session):
-    body = {"display_name": "Ali", "bio": "New in SF"}
+    body = {"display_name": "Person 1", "bio": "New in SF"}
 
     first = client.put("/me", headers=headers(), json=body)
     second = client.put("/me", headers=headers(), json=body)
@@ -57,7 +57,7 @@ def test_sending_the_same_put_twice_is_safe(client: TestClient, supabase: None, 
 
 
 def test_blank_bio_is_stored_as_no_bio(client: TestClient, supabase: None):
-    response = client.put("/me", headers=headers(), json={"display_name": "Ali", "bio": "   "})
+    response = client.put("/me", headers=headers(), json={"display_name": "Person 1", "bio": "   "})
 
     assert response.json()["bio"] is None
 
@@ -69,9 +69,9 @@ def test_blank_bio_is_stored_as_no_bio(client: TestClient, supabase: None):
         ({"display_name": ""}, "display_name"),
         ({"display_name": "   "}, "display_name"),
         ({"display_name": "x" * 51}, "display_name"),
-        ({"display_name": "Ali", "bio": "x" * 201}, "bio"),
-        ({"display_name": "Ali", "id": str(OTHER_USER_ID)}, "id"),  # can't choose whose profile
-        ({"display_name": "Ali", "email": "someone@example.com"}, "email"),
+        ({"display_name": "Person 1", "bio": "x" * 201}, "bio"),
+        ({"display_name": "Person 1", "id": str(OTHER_USER_ID)}, "id"),  # can't choose whose profile
+        ({"display_name": "Person 1", "email": "someone@example.com"}, "email"),
     ],
 )
 def test_invalid_profiles_are_rejected(client: TestClient, supabase: None, db_session: Session, body: dict, field: str):
@@ -83,14 +83,14 @@ def test_invalid_profiles_are_rejected(client: TestClient, supabase: None, db_se
 
 
 def test_users_only_see_and_change_their_own_profile(client: TestClient, supabase: None):
-    client.put("/me", headers=headers(USER_ID), json={"display_name": "Ali"})
+    client.put("/me", headers=headers(USER_ID), json={"display_name": "Person 1"})
 
     assert client.get("/me", headers=headers(OTHER_USER_ID)).status_code == 404
 
-    client.put("/me", headers=headers(OTHER_USER_ID), json={"display_name": "Sam"})
+    client.put("/me", headers=headers(OTHER_USER_ID), json={"display_name": "Person 2"})
 
-    assert client.get("/me", headers=headers(USER_ID)).json()["display_name"] == "Ali"
-    assert client.get("/me", headers=headers(OTHER_USER_ID)).json()["display_name"] == "Sam"
+    assert client.get("/me", headers=headers(USER_ID)).json()["display_name"] == "Person 1"
+    assert client.get("/me", headers=headers(OTHER_USER_ID)).json()["display_name"] == "Person 2"
 
 
 def test_email_is_not_stored_in_our_database():

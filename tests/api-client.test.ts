@@ -5,6 +5,8 @@ import {
   fetchPlaceSuggestions,
   fetchPlan,
   fetchPlans,
+  joinPlan,
+  leavePlan,
   updateMe,
 } from "@/api/client";
 import { getAccessToken } from "@/auth/account";
@@ -17,6 +19,8 @@ const getAccessTokenMock = jest.mocked(getAccessToken);
 
 const API = "http://api.test";
 
+const organizer = { id: "77b85c8d-baf3-434c-8ebd-01f187aa57f2", display_name: "Person 1" };
+
 const plan: Plan = {
   id: "881b7731-f31a-4dac-8d30-5acdd209a81b",
   title: "Coffee at Saint Frank",
@@ -24,14 +28,15 @@ const plan: Plan = {
   location: "2340 Polk St",
   starts_at: "2030-01-01T23:00:00Z",
   max_participants: 3,
-  organizer: { id: "77b85c8d-baf3-434c-8ebd-01f187aa57f2", display_name: "Ali" },
+  organizer,
+  participants: [organizer],
   created_at: "2029-12-31T10:00:00Z",
 };
 
 const me: Me = {
   id: "77b85c8d-baf3-434c-8ebd-01f187aa57f2",
-  email: "ali@example.com",
-  display_name: "Ali",
+  email: "person1@example.com",
+  display_name: "Person 1",
   bio: null,
 };
 
@@ -236,13 +241,59 @@ describe("updateMe", () => {
   test("PUTs the profile as JSON", async () => {
     getAccessTokenMock.mockResolvedValue("token-123");
     fetchMock.mockReturnValue(respond(200, me));
-    const changes = { display_name: "Ali", bio: "New in SF" };
+    const changes = { display_name: "Person 1", bio: "New in SF" };
 
     await expect(updateMe(changes, API)).resolves.toEqual(me);
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe("http://api.test/me");
     expect(init.method).toBe("PUT");
     expect(JSON.parse(init.body)).toEqual(changes);
+  });
+});
+
+describe("joining and leaving", () => {
+  const joined: Plan = {
+    ...plan,
+    participants: [organizer, { id: "e2b1f0c4-5d6a-4b7c-8e9f-0a1b2c3d4e5f", display_name: "Person 2" }],
+  };
+
+  test("joinPlan PUTs to the plan's participants/me with no body and returns the updated plan", async () => {
+    getAccessTokenMock.mockResolvedValue("token-123");
+    fetchMock.mockReturnValue(respond(200, joined));
+
+    await expect(joinPlan(plan.id, API)).resolves.toEqual(joined);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe(`http://api.test/plans/${plan.id}/participants/me`);
+    expect(init.method).toBe("PUT");
+    expect(init.body).toBeUndefined();
+    expect(init.headers).toEqual({ Authorization: "Bearer token-123" });
+  });
+
+  test("leavePlan sends DELETE to the same URL and returns the updated plan", async () => {
+    getAccessTokenMock.mockResolvedValue("token-123");
+    fetchMock.mockReturnValue(respond(200, plan));
+
+    await expect(leavePlan(plan.id, API)).resolves.toEqual(plan);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe(`http://api.test/plans/${plan.id}/participants/me`);
+    expect(init.method).toBe("DELETE");
+  });
+
+  test("a 409 becomes conflict with the server's reason", async () => {
+    getAccessTokenMock.mockResolvedValue("token-123");
+    fetchMock.mockReturnValue(respond(409, { detail: "This plan is full" }));
+
+    const error = await caught(joinPlan(plan.id, API));
+
+    expect(error.kind).toBe("conflict");
+    expect(error.message).toBe("This plan is full");
+  });
+
+  test("a 409 without a readable reason still gets a message", async () => {
+    getAccessTokenMock.mockResolvedValue("token-123");
+    fetchMock.mockReturnValue(respond(409, null));
+
+    expect((await caught(leavePlan(plan.id, API))).message).toBe("That can't be done right now.");
   });
 });
 

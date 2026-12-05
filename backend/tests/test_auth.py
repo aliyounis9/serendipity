@@ -74,7 +74,7 @@ def b64url(data: bytes) -> str:
 
 
 def test_valid_token_identifies_the_user(client: TestClient, supabase: None, db_session: Session):
-    db_session.add(Profile(id=USER_ID, display_name="Ali"))
+    db_session.add(Profile(id=USER_ID, display_name="Person 1"))
     db_session.commit()
 
     response = get_me(client, sign(claims()))

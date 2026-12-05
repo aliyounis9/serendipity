@@ -129,7 +129,7 @@ export default function ProfileScreen() {
         <Input
           value={displayName}
           onChangeText={setDisplayName}
-          placeholder="Ali"
+          placeholder="Your name"
           maxLength={LIMITS.displayName}
           autoComplete="name"
           textContentType="name"

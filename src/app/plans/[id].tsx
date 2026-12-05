@@ -2,18 +2,25 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 
-import { ApiError, fetchPlan } from "@/api/client";
+import { ApiError, fetchPlan, joinPlan, leavePlan } from "@/api/client";
+import { useAuth } from "@/auth/auth-context";
 import { Button } from "@/components/button";
 import { Screen } from "@/components/screen";
 import { colors, textStyles } from "@/constants/theme";
 import { formatDateTime } from "@/plans/form";
+import { goingLabel, joinStatus, type JoinStatus } from "@/plans/participation";
 import type { Plan } from "@/types/plan";
+
+type ActionError = { message: string; needsProfile: boolean };
 
 export default function PlanDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const { isAvailable, isLoading: isAuthLoading, session } = useAuth();
   const [plan, setPlan] = useState<Plan | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [isUpdating, setIsUpdating] = useState(false);
+  const [actionError, setActionError] = useState<ActionError | null>(null);
 
   useEffect(() => {
     // Ignore a response that arrives after the user has left the screen.
@@ -29,6 +36,26 @@ export default function PlanDetailsScreen() {
       isCurrent = false;
     };
   }, [id, attempt]);
+
+  async function changeParticipation(action: typeof joinPlan) {
+    setActionError(null);
+    setIsUpdating(true);
+    try {
+      setPlan(await action(id));
+    } catch (caught) {
+      if (!(caught instanceof ApiError)) {
+        setActionError({ message: "Something went wrong.", needsProfile: false });
+        return;
+      }
+      setActionError({ message: caught.message, needsProfile: caught.kind === "forbidden" });
+      if (caught.kind === "conflict") {
+        // The plan changed since it was loaded (e.g. it filled up), so show it as it is now.
+        setAttempt((n) => n + 1);
+      }
+    } finally {
+      setIsUpdating(false);
+    }
+  }
 
   if (error) {
     return (
@@ -55,6 +82,8 @@ export default function PlanDetailsScreen() {
     );
   }
 
+  const status = joinStatus(plan, session?.user.id);
+
   return (
     <Screen title="Plan">
       <View style={styles.card}>
@@ -62,13 +91,94 @@ export default function PlanDetailsScreen() {
         {plan.description ? <Text style={textStyles.body}>{plan.description}</Text> : null}
         <Detail label="When" value={formatDateTime(plan.starts_at)} />
         <Detail label="Where" value={plan.location} />
-        <Detail
-          label="Group size"
-          value={`Up to ${plan.max_participants} people, including the organizer`}
-        />
+        <View style={styles.detail}>
+          <Text style={styles.detailLabel}>Going · {goingLabel(plan)}</Text>
+          {plan.participants.map((person) => (
+            <Text key={person.id} style={styles.detailValue}>
+              {person.display_name}
+              {person.id === plan.organizer.id ? " (organizer)" : ""}
+            </Text>
+          ))}
+        </View>
       </View>
-      <Text style={textStyles.hint}>Joining plans isn&apos;t available yet.</Text>
+
+      {isAvailable && !isAuthLoading ? (
+        <Participation
+          status={status}
+          isUpdating={isUpdating}
+          error={actionError}
+          onJoin={() => changeParticipation(joinPlan)}
+          onLeave={() => changeParticipation(leavePlan)}
+        />
+      ) : null}
     </Screen>
+  );
+}
+
+type ParticipationProps = {
+  status: JoinStatus;
+  isUpdating: boolean;
+  error: ActionError | null;
+  onJoin: () => void;
+  onLeave: () => void;
+};
+
+function Participation({ status, isUpdating, error, onJoin, onLeave }: ParticipationProps) {
+  switch (status) {
+    case "organizing":
+      return <Text style={textStyles.hint}>You&apos;re organizing this plan.</Text>;
+    case "going_started":
+      return <Text style={textStyles.hint}>You&apos;re in this plan.</Text>;
+    case "started":
+      return <Text style={textStyles.hint}>This plan has already started.</Text>;
+    case "full":
+      return <Text style={textStyles.hint}>This plan is full.</Text>;
+    case "sign_in":
+      return <Button title="Sign in to join" onPress={() => router.push("/sign-in")} />;
+    case "going":
+      return (
+        <>
+          <Text style={textStyles.body}>You&apos;re going.</Text>
+          <ErrorMessage error={error} />
+          <Button
+            title={isUpdating ? "Leaving…" : "Leave plan"}
+            variant="secondary"
+            disabled={isUpdating}
+            onPress={onLeave}
+          />
+        </>
+      );
+    case "can_join":
+      return (
+        <>
+          <ErrorMessage error={error} />
+          <Button
+            title={isUpdating ? "Joining…" : "Join plan"}
+            disabled={isUpdating}
+            onPress={onJoin}
+          />
+        </>
+      );
+  }
+}
+
+// Only shown next to a button. When there's no button, the status line
+// already says why (e.g. "This plan is full").
+function ErrorMessage({ error }: { error: ActionError | null }) {
+  if (!error) {
+    return null;
+  }
+  return (
+    <>
+      <Text style={styles.error}>{error.message}</Text>
+      {error.needsProfile ? (
+        <Button
+          title="Set up profile"
+          variant="secondary"
+          onPress={() => router.push("/profile")}
+        />
+      ) : null}
+    </>
   );
 }
 
@@ -105,5 +215,9 @@ const styles = StyleSheet.create({
   detailValue: {
     fontSize: 16,
     color: colors.text,
+  },
+  error: {
+    fontSize: 14,
+    color: colors.notice,
   },
 });

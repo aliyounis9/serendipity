@@ -7,6 +7,7 @@ import { Button } from "@/components/button";
 import { Screen } from "@/components/screen";
 import { colors, textStyles } from "@/constants/theme";
 import { formatDateTime } from "@/plans/form";
+import { goingLabel } from "@/plans/participation";
 import type { Plan } from "@/types/plan";
 
 export default function ExplorePlansScreen() {
@@ -86,7 +87,7 @@ function PlanListItem({ plan }: { plan: Plan }) {
       <Text style={styles.time}>{formatDateTime(plan.starts_at)}</Text>
       <Text style={styles.title}>{plan.title}</Text>
       <Text style={textStyles.body}>{plan.location}</Text>
-      <Text style={textStyles.hint}>Up to {plan.max_participants} people</Text>
+      <Text style={textStyles.hint}>{goingLabel(plan)}</Text>
     </Pressable>
   );
 }

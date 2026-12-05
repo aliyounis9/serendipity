@@ -22,10 +22,10 @@ beforeEach(() => {
 test("signIn trims the email but not the password", async () => {
   auth.signInWithPassword.mockResolvedValue({ data: {}, error: null });
 
-  await signIn("  ali@example.com ", " pass word ");
+  await signIn("  person1@example.com ", " pass word ");
 
   expect(auth.signInWithPassword).toHaveBeenCalledWith({
-    email: "ali@example.com",
+    email: "person1@example.com",
     password: " pass word ",
   });
 });
@@ -36,13 +36,13 @@ test("signIn with a wrong password throws a readable message", async () => {
     error: new AuthApiError("Invalid login credentials", 400, "invalid_credentials"),
   });
 
-  await expect(signIn("ali@example.com", "wrong")).rejects.toThrow("Wrong email or password.");
+  await expect(signIn("person1@example.com", "wrong")).rejects.toThrow("Wrong email or password.");
 });
 
 test("signUp needs confirmation when Supabase returns no session", async () => {
   auth.signUp.mockResolvedValue({ data: { user: { id: "u1" }, session: null }, error: null });
 
-  expect(await signUp("ali@example.com", "a-good-password")).toEqual({ needsConfirmation: true });
+  expect(await signUp("person1@example.com", "a-good-password")).toEqual({ needsConfirmation: true });
 });
 
 test("signUp doesn't need confirmation when Supabase signs the user in", async () => {
@@ -51,7 +51,7 @@ test("signUp doesn't need confirmation when Supabase signs the user in", async (
     error: null,
   });
 
-  expect(await signUp("ali@example.com", "a-good-password")).toEqual({ needsConfirmation: false });
+  expect(await signUp("person1@example.com", "a-good-password")).toEqual({ needsConfirmation: false });
 });
 
 test("getAccessToken returns the current session's token", async () => {

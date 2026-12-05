@@ -15,6 +15,7 @@ export type ApiErrorKind =
   | "forbidden"
   | "validation"
   | "not_found"
+  | "conflict"
   | "server";
 
 export class ApiError extends Error {
@@ -41,6 +42,19 @@ export function createPlan(plan: NewPlan, apiUrl = API_URL): Promise<Plan> {
   return request<Plan>(apiUrl, "/plans", { method: "POST", body: plan });
 }
 
+// Joining twice is fine: the server leaves you in and returns the plan.
+export function joinPlan(id: string, apiUrl = API_URL): Promise<Plan> {
+  return request<Plan>(apiUrl, `/plans/${encodeURIComponent(id)}/participants/me`, {
+    method: "PUT",
+  });
+}
+
+export function leavePlan(id: string, apiUrl = API_URL): Promise<Plan> {
+  return request<Plan>(apiUrl, `/plans/${encodeURIComponent(id)}/participants/me`, {
+    method: "DELETE",
+  });
+}
+
 // null means the user is signed in but hasn't set up a profile yet.
 export async function fetchMe(apiUrl = API_URL): Promise<Me | null> {
   try {
@@ -64,7 +78,7 @@ export function fetchPlaceSuggestions(query: string, apiUrl = API_URL): Promise<
 }
 
 type RequestOptions = {
-  method?: "GET" | "POST" | "PUT";
+  method?: "GET" | "POST" | "PUT" | "DELETE";
   body?: unknown;
 };
 
@@ -117,14 +131,15 @@ async function request<T>(
     // Missing, expired or rejected token. Retrying with the same one won't help.
     throw new ApiError("unauthenticated", "Please sign in to continue.");
   }
+  // Our backend's 403 and 409 messages are written for users, e.g.
+  // "Set up your profile…" or "This plan is full".
   if (response.status === 403) {
-    // Our backend's 403 messages are written for users, e.g. "Set up your profile…".
-    const body = await response.json().catch(() => null);
-    const detail = (body as { detail?: unknown } | null)?.detail;
-    throw new ApiError(
-      "forbidden",
-      typeof detail === "string" ? detail : "You don't have permission to do that.",
-    );
+    const detail = await readDetail(response);
+    throw new ApiError("forbidden", detail ?? "You don't have permission to do that.");
+  }
+  if (response.status === 409) {
+    const detail = await readDetail(response);
+    throw new ApiError("conflict", detail ?? "That can't be done right now.");
   }
   if (response.status === 422) {
     const body = await response.json().catch(() => null);
@@ -134,6 +149,13 @@ async function request<T>(
     throw new ApiError("not_found", "This plan doesn't exist.");
   }
   throw new ApiError("server", "Something went wrong on the server. Please try again.");
+}
+
+// FastAPI's error body: {"detail": "This plan is full"}
+async function readDetail(response: Response): Promise<string | null> {
+  const body = await response.json().catch(() => null);
+  const detail = (body as { detail?: unknown } | null)?.detail;
+  return typeof detail === "string" ? detail : null;
 }
 
 // FastAPI's 422 body: {"detail": [{"loc": ["body", "title"], "msg": "..."}]}
