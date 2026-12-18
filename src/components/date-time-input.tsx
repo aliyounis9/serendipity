@@ -13,9 +13,8 @@ export type DateTimeInputProps = {
   stepMinutes?: number;
 };
 
-// Phones: plain text fields for now. Plans can't be created on phones yet
-// (the API is local-only), so a native picker is planned for Sprint 2.
-// The web version (date-time-input.web.tsx) uses the browser's pickers.
+// The native app (e.g. in Expo Go): plain text fields for now. The website,
+// including on phones, uses date-time-input.web.tsx with the browser's pickers.
 export function DateTimeInput({ mode, value, onChange }: DateTimeInputProps) {
   return (
     <TextInput
