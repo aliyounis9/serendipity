@@ -1,4 +1,4 @@
-import { goingLabel, joinStatus } from "@/plans/participation";
+import { goingLabel, initial, joinStatus, spotsLabel, splitPlans } from "@/plans/participation";
 import type { Person, Plan } from "@/types/plan";
 
 const organizer: Person = { id: "organizer-id", display_name: "Person 1", languages: [] };
@@ -73,4 +73,43 @@ describe("joinStatus", () => {
 test("goingLabel counts the organizer", () => {
   expect(goingLabel(plan())).toBe("1 of 3 going");
   expect(goingLabel(plan(full))).toBe("3 of 3 going");
+});
+
+test("spotsLabel says how many spots are left, or that the plan is full", () => {
+  expect(spotsLabel(plan())).toBe("2 spots left");
+  expect(spotsLabel(plan({ participants: [organizer, person2] }))).toBe("1 spot left");
+  expect(spotsLabel(plan(full))).toBe("Full");
+});
+
+describe("splitPlans", () => {
+  const organizing = plan({ id: "organizing" });
+  const joined = plan({ id: "joined", participants: [organizer, person2] });
+  const other = plan({ id: "other", participants: [organizer, person3] });
+
+  test("puts plans the person organizes or joined first, keeping the order", () => {
+    const { mine, others } = splitPlans([joined, other, organizing], person2.id);
+
+    expect(mine.map((p) => p.id)).toEqual(["joined"]);
+    expect(others.map((p) => p.id)).toEqual(["other", "organizing"]);
+  });
+
+  test("counts the organizer's own plans as theirs", () => {
+    const { mine } = splitPlans([joined, other, organizing], organizer.id);
+
+    expect(mine.map((p) => p.id)).toEqual(["joined", "other", "organizing"]);
+  });
+
+  test("everything is in others when nobody is signed in", () => {
+    const { mine, others } = splitPlans([joined, other], undefined);
+
+    expect(mine).toEqual([]);
+    expect(others).toHaveLength(2);
+  });
+});
+
+test("initial is the first letter, capitalized, and handles emoji and blank names", () => {
+  expect(initial("ali")).toBe("A");
+  expect(initial("  Sam ")).toBe("S");
+  expect(initial("🙂 Joy")).toBe("🙂");
+  expect(initial("   ")).toBe("?");
 });

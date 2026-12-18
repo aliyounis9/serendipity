@@ -217,6 +217,19 @@ export function formatDateTime(value: Date | string): string {
   });
 }
 
+// The pieces of a plan card's date badge, also in San Francisco time:
+// { weekday: "Sat", day: "21", time: "3:00 PM PST" }.
+export function planCardDate(value: Date | string): { weekday: string; day: string; time: string } {
+  const date = new Date(value);
+  const part = (options: Intl.DateTimeFormatOptions) =>
+    date.toLocaleString("en-US", { timeZone: PLAN_TIME_ZONE, ...options });
+  return {
+    weekday: part({ weekday: "short" }),
+    day: part({ day: "numeric" }),
+    time: part({ hour: "numeric", minute: "2-digit", timeZoneName: "short" }),
+  };
+}
+
 // Today's date in San Francisco as "YYYY-MM-DD", used to prefill the form.
 export function todayInSanFrancisco(now: Date = new Date()): string {
   const { year, month, day } = sanFranciscoClockAt(now);

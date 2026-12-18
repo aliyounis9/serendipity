@@ -1,6 +1,7 @@
 import {
   apiFieldToFormField,
   parsePlanDateTime,
+  planCardDate,
   todayInSanFrancisco,
   validatePlanForm,
   type PlanForm,
@@ -119,5 +120,16 @@ describe("todayInSanFrancisco", () => {
 
   test("pads month and day", () => {
     expect(todayInSanFrancisco(new Date("2026-01-05T20:00:00Z"))).toBe("2026-01-05");
+  });
+});
+
+describe("planCardDate", () => {
+  test("uses San Francisco time, including the day", () => {
+    // 01:00 UTC on Sunday Nov 22 is 5:00 PM on Saturday Nov 21 in San Francisco.
+    expect(planCardDate("2026-11-22T01:00:00Z")).toEqual({
+      weekday: "Sat",
+      day: "21",
+      time: "5:00 PM PST",
+    });
   });
 });

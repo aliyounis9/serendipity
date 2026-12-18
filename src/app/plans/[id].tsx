@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from "react-native";
 
 import { ApiError, fetchPlan, joinPlan, leavePlan } from "@/api/client";
 import { useAuth } from "@/auth/auth-context";
+import { Avatar } from "@/components/avatar";
 import { Button } from "@/components/button";
 import { Loading } from "@/components/loading";
 import { Screen } from "@/components/screen";
@@ -130,13 +131,18 @@ export default function PlanDetailsScreen() {
           <Text style={styles.detailLabel}>Going · {goingLabel(plan)}</Text>
           {plan.participants.map((person) => (
             <View key={person.id} style={styles.person}>
-              <Text style={styles.detailValue}>
-                {person.display_name}
-                {person.id === plan.organizer.id ? " (organizer)" : ""}
-              </Text>
-              {person.languages.length > 0 ? (
-                <Text style={textStyles.hint}>{languageNames(person.languages)}</Text>
-              ) : null}
+              <Avatar name={person.display_name} size={36} />
+              <View style={styles.personText}>
+                <Text style={styles.personName}>
+                  {person.display_name}
+                  {person.id === plan.organizer.id ? (
+                    <Text style={styles.organizer}> · organizer</Text>
+                  ) : null}
+                </Text>
+                {person.languages.length > 0 ? (
+                  <Text style={textStyles.hint}>Speaks {languageNames(person.languages)}</Text>
+                ) : null}
+              </View>
             </View>
           ))}
         </View>
@@ -254,7 +260,22 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   person: {
-    marginTop: 4,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginTop: 10,
+  },
+  personText: {
+    flex: 1,
+  },
+  personName: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: colors.text,
+  },
+  organizer: {
+    fontWeight: "400",
+    color: colors.textSubtle,
   },
   error: {
     fontSize: 14,
