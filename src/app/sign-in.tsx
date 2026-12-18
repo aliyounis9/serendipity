@@ -62,6 +62,7 @@ export default function SignInScreen() {
           We sent a link to {confirmationSentTo}. Open it to confirm your account, then come back
           and sign in.
         </Text>
+        <Text style={textStyles.body}>Don&apos;t see it? Check your spam folder.</Text>
         <Button
           title="Back to sign in"
           onPress={() => {

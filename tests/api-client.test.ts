@@ -89,7 +89,11 @@ describe("fetchPlans", () => {
   test("turns an unreachable server into a network error", async () => {
     fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
 
-    expect((await caught(fetchPlans(API))).kind).toBe("network");
+    const error = await caught(fetchPlans(API));
+
+    expect(error.kind).toBe("network");
+    // The deployed server sleeps when unused, so tell people it may be starting.
+    expect(error.message).toMatch(/up to a minute/);
   });
 
   test("gives up after 10 seconds without a response", async () => {

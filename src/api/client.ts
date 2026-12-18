@@ -118,7 +118,7 @@ async function request<T>(
     // CORS blocked, or our timeout.
     throw new ApiError(
       "network",
-      "Couldn't reach the Serendipity server. Check that it's running and try again.",
+      "Couldn't reach the Serendipity server. If nobody has used it for a while, it takes up to a minute to start. Wait a moment, then try again.",
     );
   } finally {
     clearTimeout(timeout);
