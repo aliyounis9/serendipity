@@ -18,7 +18,7 @@ export default function GetReadyScreen() {
         <Text style={textStyles.body}>
           Please complete the onboarding questions first.
         </Text>
-        <Button title="Start over" onPress={() => router.replace("/")} />
+        <Button title="Start over" onPress={() => router.dismissTo("/")} />
       </Screen>
     );
   }

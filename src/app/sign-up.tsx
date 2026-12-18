@@ -29,8 +29,9 @@ export default function SignUpScreen() {
     return <Screen title="Create account">{null}</Screen>;
   }
 
-  if (session) {
-    return <Redirect href="/sign-in" />;
+  // Only for opening this screen while already signed in, as on sign-in.
+  if (session && !isSubmitting) {
+    return <Redirect href="/account" />;
   }
 
   if (confirmationSentTo) {
@@ -59,12 +60,12 @@ export default function SignUpScreen() {
       if (needsConfirmation) {
         setConfirmationSentTo(email.trim());
         setPassword("");
+        setIsSubmitting(false);
       } else {
         router.replace("/profile");
       }
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Something went wrong.");
-    } finally {
       setIsSubmitting(false);
     }
   }

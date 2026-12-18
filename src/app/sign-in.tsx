@@ -1,9 +1,9 @@
-import { router } from "expo-router";
+import { Redirect, router } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, Text } from "react-native";
 
 import { needsProfileSetup } from "@/api/client";
-import { signIn, signOut } from "@/auth/account";
+import { signIn } from "@/auth/account";
 import { useAuth } from "@/auth/auth-context";
 import { Button } from "@/components/button";
 import { Field, Input } from "@/components/field";
@@ -29,27 +29,10 @@ export default function SignInScreen() {
     return <Screen title="Sign in">{null}</Screen>;
   }
 
-  // While submitting, keep the form up until we know where to go next.
+  // Only for opening this screen while already signed in. After signing in
+  // here, isSubmitting stays true until the screen has gone.
   if (session && !isSubmitting) {
-    return (
-      <Screen title="Account">
-        <Text style={textStyles.heading}>You&apos;re signed in</Text>
-        <Text style={textStyles.body}>{session.user.email}</Text>
-        {error ? <Text style={styles.error}>{error}</Text> : null}
-        <Button title="Edit profile" onPress={() => router.push("/profile")} />
-        <Button
-          title="Sign out"
-          variant="secondary"
-          onPress={async () => {
-            try {
-              await signOut();
-            } catch (caught) {
-              setError(caught instanceof Error ? caught.message : "Something went wrong.");
-            }
-          }}
-        />
-      </Screen>
-    );
+    return <Redirect href="/account" />;
   }
 
   async function submit() {
@@ -72,7 +55,6 @@ export default function SignInScreen() {
       }
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Something went wrong.");
-    } finally {
       setIsSubmitting(false);
     }
   }

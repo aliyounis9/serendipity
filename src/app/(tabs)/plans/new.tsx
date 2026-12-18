@@ -113,7 +113,7 @@ export default function CreatePlanScreen() {
           title="View plan"
           onPress={() => router.replace({ pathname: "/plans/[id]", params: { id: created.id } })}
         />
-        <Button title="Explore plans" variant="secondary" onPress={() => router.replace("/plans")} />
+        <Button title="Explore plans" variant="secondary" onPress={() => router.dismissTo("/plans")} />
       </Screen>
     );
   }

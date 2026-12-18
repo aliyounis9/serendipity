@@ -105,7 +105,7 @@ export default function PlanDetailsScreen() {
             setAttempt((n) => n + 1);
           }}
         />
-        <Button title="All plans" onPress={() => router.replace("/plans")} />
+        <Button title="All plans" onPress={() => router.dismissTo("/plans")} />
       </Screen>
     );
   }
@@ -223,7 +223,7 @@ function CancelPlan({ planId }: { planId: string }) {
     setIsCancelling(true);
     try {
       await cancelPlan(planId);
-      router.replace("/plans");
+      router.dismissTo("/plans");
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : "Something went wrong.");
       setIsCancelling(false);

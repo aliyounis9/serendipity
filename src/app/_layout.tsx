@@ -6,6 +6,7 @@ import { Platform } from "react-native";
 
 import { wakeServer } from "@/api/client";
 import { AuthProvider } from "@/auth/auth-context";
+import { stackOptions } from "@/constants/navigation";
 import { colors } from "@/constants/theme";
 import { PreferencesProvider } from "@/preferences/preferences-context";
 
@@ -30,14 +31,11 @@ export default function RootLayout() {
           </Head>
         ) : null}
         <StatusBar style="light" />
-        <Stack
-          screenOptions={{
-            headerStyle: { backgroundColor: colors.background },
-            headerTintColor: colors.text,
-            headerShadowVisible: false,
-            contentStyle: { backgroundColor: colors.background },
-          }}
-        />
+        {/* The tabs, with sign-in, sign-up and profile opening on top of them,
+            so going back returns to wherever the person was. */}
+        <Stack screenOptions={stackOptions}>
+          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        </Stack>
       </PreferencesProvider>
     </AuthProvider>
   );
