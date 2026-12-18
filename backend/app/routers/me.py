@@ -15,7 +15,13 @@ DbSession = Annotated[Session, Depends(get_db)]
 
 
 def to_me(user: CurrentUser, profile: Profile) -> MeRead:
-    return MeRead(id=user.id, email=user.email, display_name=profile.display_name, bio=profile.bio)
+    return MeRead(
+        id=user.id,
+        email=user.email,
+        display_name=profile.display_name,
+        bio=profile.bio,
+        languages=profile.languages,
+    )
 
 
 @router.get("", response_model=MeRead)

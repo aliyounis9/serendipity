@@ -62,8 +62,8 @@ def test_joining_adds_you_after_the_organizer(client: TestClient, people: None):
 
     assert response.status_code == 200
     assert response.json()["participants"] == [
-        {"id": str(ORGANIZER), "display_name": "Person 1"},
-        {"id": str(PERSON_2), "display_name": "Person 2"},
+        {"id": str(ORGANIZER), "display_name": "Person 1", "languages": []},
+        {"id": str(PERSON_2), "display_name": "Person 2", "languages": []},
     ]
 
 
@@ -76,7 +76,7 @@ def test_anyone_can_see_who_is_going_but_only_their_names(client: TestClient, pe
 
     for plan in (listed, single):
         assert [person["display_name"] for person in plan["participants"]] == ["Person 1", "Person 2"]
-        assert all(set(person) == {"id", "display_name"} for person in plan["participants"])
+        assert all(set(person) == {"id", "display_name", "languages"} for person in plan["participants"])
 
 
 def test_joining_needs_a_token(client: TestClient, people: None, db_session: Session):
@@ -130,6 +130,16 @@ def test_joining_twice_changes_nothing_even_when_full(client: TestClient, people
 
     assert response.status_code == 200
     assert names(response) == ["Person 1", "Person 2"]
+
+
+def test_people_in_a_plan_show_their_languages(client: TestClient, people: None):
+    plan_id = create_plan(client)
+    client.put("/me", headers=bearer(PERSON_2), json={"display_name": "Person 2", "languages": ["es", "en"]})
+    join(client, plan_id, PERSON_2)
+
+    single = client.get(f"/plans/{plan_id}", headers=bearer(PERSON_3)).json()
+
+    assert [person["languages"] for person in single["participants"]] == [[], ["es", "en"]]
 
 
 # --- Leaving ---

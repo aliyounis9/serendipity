@@ -1,6 +1,6 @@
 import uuid
 from datetime import UTC, datetime, time
-from typing import Annotated
+from typing import Annotated, Literal
 from zoneinfo import ZoneInfo
 
 from pydantic import (
@@ -29,6 +29,12 @@ DisplayName = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)
 ]
 Bio = Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)]
+# ISO 639 codes. The app shows their names (mirrored in src/profiles/languages.ts).
+LanguageCode = Literal[
+    "ar", "bn", "de", "en", "es", "fa", "fr", "hi", "it", "ja",
+    "ko", "pa", "pt", "ru", "tl", "tr", "ur", "vi", "yue", "zh",
+]
+MAX_LANGUAGES = 5
 
 
 class PlanCreate(BaseModel):
@@ -67,6 +73,7 @@ class PersonRead(BaseModel):
 
     id: uuid.UUID
     display_name: str
+    languages: list[str]
 
 
 class PlanRead(BaseModel):
@@ -95,6 +102,12 @@ class ProfileUpdate(BaseModel):
 
     display_name: DisplayName
     bio: Bio | None = None
+    languages: list[LanguageCode] = Field(default_factory=list, max_length=MAX_LANGUAGES)
+
+    @field_validator("languages")
+    @classmethod
+    def drop_repeated_languages(cls, value: list[str]) -> list[str]:
+        return list(dict.fromkeys(value))
 
     @field_validator("bio")
     @classmethod
@@ -109,3 +122,4 @@ class MeRead(BaseModel):
     email: str | None  # from the token, not stored in our database
     display_name: str
     bio: str | None
+    languages: list[str]

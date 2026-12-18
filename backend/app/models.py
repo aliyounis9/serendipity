@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, Text, func
+from sqlalchemy import ARRAY, CheckConstraint, DateTime, ForeignKey, String, Text, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -54,6 +54,8 @@ class Profile(Base):
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
     display_name: Mapped[str] = mapped_column(String(50))
     bio: Mapped[str | None] = mapped_column(String(200))
+    # Language codes, e.g. ["en", "ar"]. Shown to people in the same plans.
+    languages: Mapped[list[str]] = mapped_column(ARRAY(String(3)), server_default="{}")
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )

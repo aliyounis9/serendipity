@@ -266,7 +266,7 @@ def test_organizer_comes_from_the_token(client: TestClient, supabase: None, db_s
     response = client.post("/plans", json=valid_plan(), headers=bearer(OTHER_USER_ID))
 
     assert response.status_code == 201
-    assert response.json()["organizer"] == {"id": str(OTHER_USER_ID), "display_name": "Person 2"}
+    assert response.json()["organizer"] == {"id": str(OTHER_USER_ID), "display_name": "Person 2", "languages": []}
 
 
 def test_client_cannot_choose_the_organizer(client: TestClient, signed_in: None, db_session: Session):
@@ -285,7 +285,7 @@ def test_plans_show_the_organizers_name_but_not_their_email(client: TestClient, 
     single = client.get(f"/plans/{created['id']}").json()
 
     for plan in (created, listed, single):
-        assert plan["organizer"] == {"id": str(USER_ID), "display_name": "Person 1"}
+        assert plan["organizer"] == {"id": str(USER_ID), "display_name": "Person 1", "languages": []}
     assert "private@example.com" not in str(listed) + str(single)
 
 

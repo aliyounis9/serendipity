@@ -144,8 +144,8 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 
-# Create the database table
-python -m app.init_db
+# Create or update the database tables (runs any new migrations)
+alembic upgrade head
 
 # Start FastAPI
 uvicorn app.main:app --reload
