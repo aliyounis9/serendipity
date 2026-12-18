@@ -3,6 +3,7 @@ import { useCallback, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { ApiError, fetchPlans } from "@/api/client";
+import { useAuth } from "@/auth/auth-context";
 import { Button } from "@/components/button";
 import { Screen } from "@/components/screen";
 import { colors, textStyles } from "@/constants/theme";
@@ -11,11 +12,16 @@ import { goingLabel } from "@/plans/participation";
 import type { Plan } from "@/types/plan";
 
 export default function ExplorePlansScreen() {
+  const { isAvailable, isLoading: isAuthLoading, session } = useAuth();
+  const userId = session?.user.id;
   const [plans, setPlans] = useState<Plan[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
   const loadPlans = useCallback(async () => {
+    if (!userId) {
+      return;
+    }
     setIsLoading(true);
     setError(null);
     try {
@@ -25,7 +31,7 @@ export default function ExplorePlansScreen() {
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [userId]);
 
   // Reload every time this screen comes into view, so a plan created on the
   // Create screen shows up when coming back.
@@ -34,6 +40,34 @@ export default function ExplorePlansScreen() {
       loadPlans();
     }, [loadPlans]),
   );
+
+  if (!isAvailable) {
+    return (
+      <Screen title="Explore Plans">
+        <Text style={textStyles.body}>
+          Seeing plans needs an account, and sign-in isn&apos;t available in this version of the
+          app.
+        </Text>
+      </Screen>
+    );
+  }
+
+  if (!session) {
+    return (
+      <Screen title="Explore Plans">
+        {isAuthLoading ? null : (
+          <>
+            <Text style={textStyles.heading}>Sign in to see plans</Text>
+            <Text style={textStyles.body}>
+              Plans show who&apos;s going and where they&apos;ll meet, so only people with an
+              account can see them.
+            </Text>
+            <Button title="Sign in" onPress={() => router.push("/sign-in")} />
+          </>
+        )}
+      </Screen>
+    );
+  }
 
   return (
     <Screen title="Explore Plans">

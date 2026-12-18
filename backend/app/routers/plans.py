@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
-from app.auth import CurrentUserDep
+from app.auth import CurrentUserDep, get_current_user
 from app.database import get_db
 from app.models import Plan, Profile
 from app.schemas import PlanCreate, PlanRead
@@ -17,6 +17,10 @@ router = APIRouter(prefix="/plans", tags=["plans"])
 MAX_RESULTS = 50
 
 DbSession = Annotated[Session, Depends(get_db)]
+
+# Plans show people's names and where they'll meet, so only signed-in users
+# can see them. No profile needed just to look.
+SIGNED_IN = [Depends(get_current_user)]
 
 # Load names with the plans: a few queries in total, not a few per plan.
 WITH_PEOPLE = [joinedload(Plan.organizer), selectinload(Plan.participants)]
@@ -38,7 +42,7 @@ def create_plan(plan_in: PlanCreate, user: CurrentUserDep, db: DbSession) -> Pla
     return plan
 
 
-@router.get("", response_model=list[PlanRead])
+@router.get("", response_model=list[PlanRead], dependencies=SIGNED_IN)
 def list_upcoming_plans(db: DbSession) -> Sequence[Plan]:
     statement = (
         select(Plan)
@@ -50,7 +54,7 @@ def list_upcoming_plans(db: DbSession) -> Sequence[Plan]:
     return db.scalars(statement).all()
 
 
-@router.get("/{plan_id}", response_model=PlanRead)
+@router.get("/{plan_id}", response_model=PlanRead, dependencies=SIGNED_IN)
 def get_plan(plan_id: uuid.UUID, db: DbSession) -> Plan:
     plan = db.get(Plan, plan_id, options=WITH_PEOPLE)
     if plan is None:

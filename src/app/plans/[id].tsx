@@ -22,7 +22,12 @@ export default function PlanDetailsScreen() {
   const [isUpdating, setIsUpdating] = useState(false);
   const [actionError, setActionError] = useState<ActionError | null>(null);
 
+  const userId = session?.user.id;
+
   useEffect(() => {
+    if (!userId) {
+      return;
+    }
     // Ignore a response that arrives after the user has left the screen.
     let isCurrent = true;
     fetchPlan(id)
@@ -35,7 +40,7 @@ export default function PlanDetailsScreen() {
     return () => {
       isCurrent = false;
     };
-  }, [id, attempt]);
+  }, [id, attempt, userId]);
 
   async function changeParticipation(action: typeof joinPlan) {
     setActionError(null);
@@ -55,6 +60,34 @@ export default function PlanDetailsScreen() {
     } finally {
       setIsUpdating(false);
     }
+  }
+
+  if (!isAvailable) {
+    return (
+      <Screen title="Plan">
+        <Text style={textStyles.body}>
+          Seeing plans needs an account, and sign-in isn&apos;t available in this version of the
+          app.
+        </Text>
+      </Screen>
+    );
+  }
+
+  if (!session) {
+    return (
+      <Screen title="Plan">
+        {isAuthLoading ? null : (
+          <>
+            <Text style={textStyles.heading}>Sign in to see this plan</Text>
+            <Text style={textStyles.body}>
+              Plans show who&apos;s going and where they&apos;ll meet, so only people with an
+              account can see them.
+            </Text>
+            <Button title="Sign in" onPress={() => router.push("/sign-in")} />
+          </>
+        )}
+      </Screen>
+    );
   }
 
   if (error) {

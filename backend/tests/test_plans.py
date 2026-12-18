@@ -106,7 +106,7 @@ def test_description_is_optional(client: TestClient, signed_in: None):
     assert response.json()["description"] is None
 
 
-def test_list_shows_only_upcoming_plans_soonest_first(client: TestClient, db_session: Session):
+def test_list_shows_only_upcoming_plans_soonest_first(client: TestClient, signed_in: None, db_session: Session):
     add_plan_directly(db_session, "past", in_days(-1))
     add_plan_directly(db_session, "in three days", in_days(3))
     add_plan_directly(db_session, "tomorrow", in_days(1))
@@ -116,7 +116,7 @@ def test_list_shows_only_upcoming_plans_soonest_first(client: TestClient, db_ses
     assert titles == ["tomorrow", "in three days"]
 
 
-def test_list_returns_at_most_50_plans(client: TestClient, db_session: Session):
+def test_list_returns_at_most_50_plans(client: TestClient, signed_in: None, db_session: Session):
     add_profile(db_session)
     for i in range(51):
         db_session.add(
@@ -182,13 +182,13 @@ def test_get_plan_by_id(client: TestClient, signed_in: None):
     assert response.json() == created
 
 
-def test_get_missing_plan_returns_404(client: TestClient):
+def test_get_missing_plan_returns_404(client: TestClient, signed_in: None):
     response = client.get("/plans/00000000-0000-0000-0000-000000000000")
 
     assert response.status_code == 404
 
 
-def test_get_plan_with_invalid_id_returns_422(client: TestClient):
+def test_get_plan_with_invalid_id_returns_422(client: TestClient, signed_in: None):
     assert client.get("/plans/not-a-uuid").status_code == 422
 
 
@@ -206,7 +206,7 @@ def test_cors_allows_the_expo_web_origin(client: TestClient):
     assert response.headers["access-control-allow-origin"] == "http://localhost:8081"
 
 
-def test_cors_rejects_other_origins(client: TestClient):
+def test_cors_rejects_other_origins(client: TestClient, signed_in: None):
     response = client.get("/plans", headers={"Origin": "https://minerva.edu"})
 
     assert "access-control-allow-origin" not in response.headers
@@ -287,6 +287,21 @@ def test_plans_show_the_organizers_name_but_not_their_email(client: TestClient, 
     for plan in (created, listed, single):
         assert plan["organizer"] == {"id": str(USER_ID), "display_name": "Person 1"}
     assert "private@example.com" not in str(listed) + str(single)
+
+
+def test_viewing_plans_needs_sign_in(client: TestClient, supabase: None, db_session: Session):
+    plan_id = add_plan_directly(db_session, "tomorrow", in_days(1))
+
+    assert client.get("/plans").status_code == 401
+    assert client.get(f"/plans/{plan_id}").status_code == 401
+
+
+def test_viewing_plans_doesnt_need_a_profile(client: TestClient, supabase: None, db_session: Session):
+    plan_id = add_plan_directly(db_session, "tomorrow", in_days(1))
+    no_profile = bearer(OTHER_USER_ID)
+
+    assert client.get("/plans", headers=no_profile).status_code == 200
+    assert client.get(f"/plans/{plan_id}", headers=no_profile).status_code == 200
 
 
 def test_database_rejects_a_plan_without_a_real_organizer(db_session: Session):

@@ -9,6 +9,8 @@ from app.config import settings
 from app.main import app
 from app.routers.places import get_http_client
 from tests.conftest import fake_http_client
+from tests.test_auth import supabase  # noqa: F401
+from tests.test_plans import bearer
 
 FAKE_KEY = "test-key-not-real"
 
@@ -38,6 +40,11 @@ GOOGLE_RESPONSE = {
 def api_key(monkeypatch: pytest.MonkeyPatch) -> None:
     # A fake key, so tests don't depend on (or ever use) the real one.
     monkeypatch.setattr(settings, "google_maps_api_key", SecretStr(FAKE_KEY))
+
+
+@pytest.fixture(autouse=True)
+def signed_in(client: TestClient, supabase: None) -> None:
+    client.headers.update(bearer())
 
 
 def use_fake_google(handler) -> None:
@@ -108,3 +115,14 @@ def test_other_tests_cannot_reach_the_real_google(client: TestClient, api_key: N
     # Without use_fake_google, conftest's guard refuses any real request.
     with pytest.raises(AssertionError, match="real HTTP request"):
         client.get("/places/autocomplete", params={"q": "ferry"})
+
+
+def test_suggestions_need_sign_in_and_dont_call_google(client: TestClient, api_key: None):
+    sent: list[httpx.Request] = []
+    use_fake_google(lambda request: sent.append(request) or httpx.Response(200, json=GOOGLE_RESPONSE))
+    del client.headers["Authorization"]
+
+    response = client.get("/places/autocomplete", params={"q": "ferry"})
+
+    assert response.status_code == 401
+    assert sent == []

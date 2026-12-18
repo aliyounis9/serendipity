@@ -71,8 +71,8 @@ def test_anyone_can_see_who_is_going_but_only_their_names(client: TestClient, pe
     plan_id = create_plan(client)
     join(client, plan_id, PERSON_2)
 
-    listed = client.get("/plans").json()[0]
-    single = client.get(f"/plans/{plan_id}").json()
+    listed = client.get("/plans", headers=bearer(PERSON_3)).json()[0]
+    single = client.get(f"/plans/{plan_id}", headers=bearer(PERSON_3)).json()
 
     for plan in (listed, single):
         assert [person["display_name"] for person in plan["participants"]] == ["Person 1", "Person 2"]
@@ -169,7 +169,7 @@ def test_you_can_only_leave_as_yourself(client: TestClient, people: None):
 
     leave(client, plan_id, PERSON_3)
 
-    assert names(client.get(f"/plans/{plan_id}")) == ["Person 1", "Person 2"]
+    assert names(client.get(f"/plans/{plan_id}", headers=bearer(PERSON_2))) == ["Person 1", "Person 2"]
 
 
 def test_cant_leave_a_plan_that_already_started(client: TestClient, people: None, db_session: Session):

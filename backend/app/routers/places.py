@@ -5,6 +5,7 @@ import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel
 
+from app.auth import get_current_user
 from app.config import settings
 
 # Proxy for Google Places, so the API key stays on the server.
@@ -36,7 +37,12 @@ def get_http_client() -> Iterator[httpx.Client]:
 HttpClient = Annotated[httpx.Client, Depends(get_http_client)]
 
 
-@router.get("/autocomplete", response_model=list[PlaceSuggestion])
+# Signed-in users only
+@router.get(
+    "/autocomplete",
+    response_model=list[PlaceSuggestion],
+    dependencies=[Depends(get_current_user)],
+)
 def autocomplete(
     http: HttpClient,
     q: Annotated[str, Query(min_length=3, max_length=100)],
