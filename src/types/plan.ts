@@ -18,6 +18,7 @@ export type Plan = {
 export type Person = {
   id: string;
   display_name: string;
+  languages: string[];
 };
 
 // PlanCreate: what the API accepts.

@@ -10,6 +10,7 @@ import { Screen } from "@/components/screen";
 import { colors, textStyles } from "@/constants/theme";
 import { formatDateTime } from "@/plans/form";
 import { goingLabel, joinStatus, type JoinStatus } from "@/plans/participation";
+import { languageNames } from "@/profiles/languages";
 import type { Plan } from "@/types/plan";
 
 type ActionError = { message: string; needsProfile: boolean };
@@ -128,10 +129,15 @@ export default function PlanDetailsScreen() {
         <View style={styles.detail}>
           <Text style={styles.detailLabel}>Going · {goingLabel(plan)}</Text>
           {plan.participants.map((person) => (
-            <Text key={person.id} style={styles.detailValue}>
-              {person.display_name}
-              {person.id === plan.organizer.id ? " (organizer)" : ""}
-            </Text>
+            <View key={person.id} style={styles.person}>
+              <Text style={styles.detailValue}>
+                {person.display_name}
+                {person.id === plan.organizer.id ? " (organizer)" : ""}
+              </Text>
+              {person.languages.length > 0 ? (
+                <Text style={textStyles.hint}>{languageNames(person.languages)}</Text>
+              ) : null}
+            </View>
           ))}
         </View>
       </View>
@@ -246,6 +252,9 @@ const styles = StyleSheet.create({
   detailValue: {
     fontSize: 16,
     color: colors.text,
+  },
+  person: {
+    marginTop: 4,
   },
   error: {
     fontSize: 14,

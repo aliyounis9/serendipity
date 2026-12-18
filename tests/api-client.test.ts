@@ -20,7 +20,11 @@ const getAccessTokenMock = jest.mocked(getAccessToken);
 
 const API = "http://api.test";
 
-const organizer = { id: "77b85c8d-baf3-434c-8ebd-01f187aa57f2", display_name: "Person 1" };
+const organizer = {
+  id: "77b85c8d-baf3-434c-8ebd-01f187aa57f2",
+  display_name: "Person 1",
+  languages: ["en"],
+};
 
 const plan: Plan = {
   id: "881b7731-f31a-4dac-8d30-5acdd209a81b",
@@ -39,6 +43,7 @@ const me: Me = {
   email: "person1@example.com",
   display_name: "Person 1",
   bio: null,
+  languages: ["en"],
 };
 
 const newPlan: NewPlan = {
@@ -252,7 +257,7 @@ describe("updateMe", () => {
   test("PUTs the profile as JSON", async () => {
     getAccessTokenMock.mockResolvedValue("token-123");
     fetchMock.mockReturnValue(respond(200, me));
-    const changes = { display_name: "Person 1", bio: "New in SF" };
+    const changes = { display_name: "Person 1", bio: "New in SF", languages: ["en", "es"] };
 
     await expect(updateMe(changes, API)).resolves.toEqual(me);
     const [url, init] = fetchMock.mock.calls[0];
@@ -265,7 +270,7 @@ describe("updateMe", () => {
 describe("joining and leaving", () => {
   const joined: Plan = {
     ...plan,
-    participants: [organizer, { id: "e2b1f0c4-5d6a-4b7c-8e9f-0a1b2c3d4e5f", display_name: "Person 2" }],
+    participants: [organizer, { id: "e2b1f0c4-5d6a-4b7c-8e9f-0a1b2c3d4e5f", display_name: "Person 2", languages: [] }],
   };
 
   test("joinPlan PUTs to the plan's participants/me with no body and returns the updated plan", async () => {

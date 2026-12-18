@@ -6,10 +6,12 @@ export type Me = {
   email: string | null;
   display_name: string;
   bio: string | null;
+  languages: string[]; // codes from src/profiles/languages.ts
 };
 
 // ProfileUpdate: what PUT /me accepts.
 export type ProfileUpdate = {
   display_name: string;
   bio: string | null;
+  languages: string[];
 };

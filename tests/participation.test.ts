@@ -1,9 +1,9 @@
 import { goingLabel, joinStatus } from "@/plans/participation";
 import type { Person, Plan } from "@/types/plan";
 
-const organizer: Person = { id: "organizer-id", display_name: "Person 1" };
-const person2: Person = { id: "person-2-id", display_name: "Person 2" };
-const person3: Person = { id: "person-3-id", display_name: "Person 3" };
+const organizer: Person = { id: "organizer-id", display_name: "Person 1", languages: [] };
+const person2: Person = { id: "person-2-id", display_name: "Person 2", languages: [] };
+const person3: Person = { id: "person-3-id", display_name: "Person 3", languages: [] };
 
 const NOW = new Date("2030-01-01T12:00:00Z");
 const LATER = "2030-01-01T23:00:00Z";
