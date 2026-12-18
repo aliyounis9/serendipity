@@ -2,23 +2,20 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, Text } from "react-native";
 
-import { signIn, signOut, signUp } from "@/auth/account";
+import { needsProfileSetup } from "@/api/client";
+import { signIn, signOut } from "@/auth/account";
 import { useAuth } from "@/auth/auth-context";
 import { Button } from "@/components/button";
 import { Field, Input } from "@/components/field";
 import { Screen } from "@/components/screen";
 import { colors, textStyles } from "@/constants/theme";
 
-type Mode = "sign-in" | "sign-up";
-
 export default function SignInScreen() {
   const { isAvailable, isLoading, session } = useAuth();
-  const [mode, setMode] = useState<Mode>("sign-in");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [confirmationSentTo, setConfirmationSentTo] = useState<string | null>(null);
 
   if (!isAvailable) {
     return (
@@ -32,7 +29,8 @@ export default function SignInScreen() {
     return <Screen title="Sign in">{null}</Screen>;
   }
 
-  if (session) {
+  // While submitting, keep the form up until we know where to go next.
+  if (session && !isSubmitting) {
     return (
       <Screen title="Account">
         <Text style={textStyles.heading}>You&apos;re signed in</Text>
@@ -54,28 +52,6 @@ export default function SignInScreen() {
     );
   }
 
-  if (confirmationSentTo) {
-    return (
-      <Screen title="Check your email">
-        <Text style={textStyles.heading}>Confirm your email</Text>
-        <Text style={textStyles.body}>
-          We sent a link to {confirmationSentTo}. Open it to confirm your account, then come back
-          and sign in.
-        </Text>
-        <Text style={textStyles.body}>Don&apos;t see it? Check your spam folder.</Text>
-        <Button
-          title="Back to sign in"
-          onPress={() => {
-            setConfirmationSentTo(null);
-            setMode("sign-in");
-          }}
-        />
-      </Screen>
-    );
-  }
-
-  const isSignUp = mode === "sign-up";
-
   async function submit() {
     setError(null);
     if (!email.trim() || !password) {
@@ -84,17 +60,12 @@ export default function SignInScreen() {
     }
     setIsSubmitting(true);
     try {
-      if (isSignUp) {
-        const { needsConfirmation } = await signUp(email, password);
-        if (needsConfirmation) {
-          setConfirmationSentTo(email.trim());
-          setPassword("");
-          return;
-        }
-      } else {
-        await signIn(email, password);
-      }
-      if (router.canGoBack()) {
+      await signIn(email, password);
+      if (await needsProfileSetup()) {
+        // Replace, so saving the profile goes back to where the person was
+        // before signing in, e.g. the plan they wanted to join.
+        router.replace("/profile");
+      } else if (router.canGoBack()) {
         router.back();
       } else {
         router.replace("/");
@@ -107,9 +78,9 @@ export default function SignInScreen() {
   }
 
   return (
-    <Screen title={isSignUp ? "Create account" : "Sign in"}>
-      <Text style={textStyles.heading}>{isSignUp ? "Create your account" : "Welcome back"}</Text>
-      <Text style={textStyles.body}>You need an account to create plans.</Text>
+    <Screen title="Sign in">
+      <Text style={textStyles.heading}>Welcome back</Text>
+      <Text style={textStyles.body}>Sign in to see plans, join them, and make your own.</Text>
 
       <Field label="Email">
         <Input
@@ -129,27 +100,24 @@ export default function SignInScreen() {
           value={password}
           onChangeText={setPassword}
           secureTextEntry
-          // Lets password managers fill in or suggest a password.
-          autoComplete={isSignUp ? "new-password" : "current-password"}
-          textContentType={isSignUp ? "newPassword" : "password"}
+          // Lets password managers fill in the saved password.
+          autoComplete="current-password"
+          textContentType="password"
           onSubmitEditing={submit}
         />
       </Field>
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
       <Button
-        title={isSubmitting ? "One moment…" : isSignUp ? "Create account" : "Sign in"}
+        title={isSubmitting ? "One moment…" : "Sign in"}
         disabled={isSubmitting}
         onPress={submit}
       />
       <Button
-        title={isSignUp ? "I already have an account" : "Create an account"}
+        title="Create an account"
         variant="secondary"
         disabled={isSubmitting}
-        onPress={() => {
-          setError(null);
-          setMode(isSignUp ? "sign-in" : "sign-up");
-        }}
+        onPress={() => router.replace("/sign-up")}
       />
     </Screen>
   );

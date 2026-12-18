@@ -70,6 +70,16 @@ export async function fetchMe(apiUrl = API_URL): Promise<Me | null> {
   }
 }
 
+// True only when the server confirms there's no profile yet. If the check
+// fails, sign-in carries on as usual instead of being blocked.
+export async function needsProfileSetup(apiUrl = API_URL): Promise<boolean> {
+  try {
+    return (await fetchMe(apiUrl)) === null;
+  } catch {
+    return false;
+  }
+}
+
 export function updateMe(profile: ProfileUpdate, apiUrl = API_URL): Promise<Me> {
   return request<Me>(apiUrl, "/me", { method: "PUT", body: profile });
 }

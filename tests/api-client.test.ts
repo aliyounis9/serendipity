@@ -7,6 +7,7 @@ import {
   fetchPlans,
   joinPlan,
   leavePlan,
+  needsProfileSetup,
   updateMe,
   wakeServer,
 } from "@/api/client";
@@ -250,6 +251,34 @@ describe("fetchMe", () => {
     fetchMock.mockReturnValue(respond(401, { detail: "Not authenticated" }));
 
     expect((await caught(fetchMe(API))).kind).toBe("unauthenticated");
+  });
+});
+
+describe("needsProfileSetup", () => {
+  beforeEach(() => getAccessTokenMock.mockResolvedValue("token-123"));
+
+  test("is true when the server says there's no profile", async () => {
+    fetchMock.mockReturnValue(respond(404, { detail: "Profile not set up" }));
+
+    await expect(needsProfileSetup(API)).resolves.toBe(true);
+  });
+
+  test("is false when the profile exists", async () => {
+    fetchMock.mockReturnValue(respond(200, me));
+
+    await expect(needsProfileSetup(API)).resolves.toBe(false);
+  });
+
+  test("is false when the server can't be reached, so sign-in isn't blocked", async () => {
+    fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
+
+    await expect(needsProfileSetup(API)).resolves.toBe(false);
+  });
+
+  test("is false when the server has an error", async () => {
+    fetchMock.mockReturnValue(respond(500, {}));
+
+    await expect(needsProfileSetup(API)).resolves.toBe(false);
   });
 });
 
