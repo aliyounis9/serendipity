@@ -8,6 +8,7 @@ import {
   joinPlan,
   leavePlan,
   updateMe,
+  wakeServer,
 } from "@/api/client";
 import { getAccessToken } from "@/auth/account";
 import type { NewPlan, Plan } from "@/types/plan";
@@ -96,18 +97,24 @@ describe("fetchPlans", () => {
     expect(error.message).toMatch(/up to a minute/);
   });
 
-  test("gives up after 10 seconds without a response", async () => {
+  test("waits up to 60 seconds, long enough for a sleeping server to wake up", async () => {
     jest.useFakeTimers();
+    let aborted = false;
     fetchMock.mockImplementation(
       (_url: string, init: RequestInit) =>
         new Promise((_resolve, reject) => {
-          init.signal?.addEventListener("abort", () => reject(new Error("aborted")));
+          init.signal?.addEventListener("abort", () => {
+            aborted = true;
+            reject(new Error("aborted"));
+          });
         }),
     );
 
     const pending = caught(fetchPlans(API));
-    await jest.advanceTimersByTimeAsync(10_000);
+    await jest.advanceTimersByTimeAsync(30_000);
+    expect(aborted).toBe(false);
 
+    await jest.advanceTimersByTimeAsync(30_000);
     expect((await pending).kind).toBe("network");
     jest.useRealTimers();
   });
@@ -298,6 +305,30 @@ describe("joining and leaving", () => {
     fetchMock.mockReturnValue(respond(409, null));
 
     expect((await caught(leavePlan(plan.id, API))).message).toBe("That can't be done right now.");
+  });
+});
+
+describe("wakeServer", () => {
+  test("calls /health without a token", async () => {
+    fetchMock.mockReturnValue(respond(200, { status: "ok" }));
+
+    wakeServer(API);
+
+    expect(fetchMock).toHaveBeenCalledWith("http://api.test/health");
+    expect(getAccessTokenMock).not.toHaveBeenCalled();
+  });
+
+  test("ignores a failure, since nobody is waiting for it", async () => {
+    fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
+
+    expect(() => wakeServer(API)).not.toThrow();
+    await Promise.resolve();
+  });
+
+  test("does nothing when there's no API URL", () => {
+    wakeServer(undefined);
+
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
 

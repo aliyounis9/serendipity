@@ -1,11 +1,12 @@
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, StyleSheet, Text } from "react-native";
+import { StyleSheet, Text } from "react-native";
 
 import { ApiError, fetchMe, updateMe } from "@/api/client";
 import { useAuth } from "@/auth/auth-context";
 import { Button } from "@/components/button";
 import { Field, Input } from "@/components/field";
+import { Loading } from "@/components/loading";
 import { Screen } from "@/components/screen";
 import { colors, textStyles } from "@/constants/theme";
 
@@ -113,7 +114,7 @@ export default function ProfileScreen() {
   if (!isLoaded) {
     return (
       <Screen title="Profile">
-        <ActivityIndicator color={colors.accent} style={styles.loading} />
+        <Loading />
       </Screen>
     );
   }
@@ -154,9 +155,6 @@ export default function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
-  loading: {
-    marginTop: 24,
-  },
   multiline: {
     minHeight: 88,
     textAlignVertical: "top",

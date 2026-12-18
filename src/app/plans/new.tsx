@@ -1,12 +1,13 @@
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 
 import { ApiError, createPlan, fetchMe } from "@/api/client";
 import { useAuth } from "@/auth/auth-context";
 import { Button } from "@/components/button";
 import { DateTimeInput } from "@/components/date-time-input";
 import { Field, Input } from "@/components/field";
+import { Loading } from "@/components/loading";
 import { LocationInput } from "@/components/location-input";
 import { OptionRow } from "@/components/option-row";
 import { Screen } from "@/components/screen";
@@ -156,7 +157,7 @@ export default function CreatePlanScreen() {
   if (!profileCheck || profileCheck.userId !== userId) {
     return (
       <Screen title="Create a Plan">
-        <ActivityIndicator color={colors.accent} style={styles.loading} />
+        <Loading />
       </Screen>
     );
   }
@@ -257,9 +258,6 @@ export default function CreatePlanScreen() {
 }
 
 const styles = StyleSheet.create({
-  loading: {
-    marginTop: 24,
-  },
   multiline: {
     minHeight: 88,
     textAlignVertical: "top",

@@ -6,7 +6,9 @@ import type { Me, ProfileUpdate } from "@/types/profile";
 // When it's missing (e.g. the deployed site), plan features are turned off.
 export const API_URL = process.env.EXPO_PUBLIC_API_URL || undefined;
 
-const TIMEOUT_MS = 10_000;
+// Long enough for the deployed server to wake up after being unused
+// (about 27 seconds when measured).
+const TIMEOUT_MS = 60_000;
 
 export type ApiErrorKind =
   | "not_configured"
@@ -75,6 +77,15 @@ export function updateMe(profile: ProfileUpdate, apiUrl = API_URL): Promise<Me> 
 // reaches the app.
 export function fetchPlaceSuggestions(query: string, apiUrl = API_URL): Promise<PlaceSuggestion[]> {
   return request<PlaceSuggestion[]>(apiUrl, `/places/autocomplete?q=${encodeURIComponent(query)}`);
+}
+
+// Called when the app opens, so the server is usually awake by the time
+// someone has signed in and opens their plans. 
+export function wakeServer(apiUrl = API_URL): void {
+  if (!apiUrl) {
+    return;
+  }
+  fetch(`${apiUrl}/health`).catch(() => {});
 }
 
 type RequestOptions = {

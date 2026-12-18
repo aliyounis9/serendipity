@@ -1,10 +1,11 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 
 import { ApiError, fetchPlan, joinPlan, leavePlan } from "@/api/client";
 import { useAuth } from "@/auth/auth-context";
 import { Button } from "@/components/button";
+import { Loading } from "@/components/loading";
 import { Screen } from "@/components/screen";
 import { colors, textStyles } from "@/constants/theme";
 import { formatDateTime } from "@/plans/form";
@@ -110,7 +111,7 @@ export default function PlanDetailsScreen() {
   if (!plan) {
     return (
       <Screen title="Plan">
-        <ActivityIndicator color={colors.accent} style={styles.loading} />
+        <Loading />
       </Screen>
     );
   }
@@ -225,9 +226,6 @@ function Detail({ label, value }: { label: string; value: string }) {
 }
 
 const styles = StyleSheet.create({
-  loading: {
-    marginTop: 24,
-  },
   card: {
     gap: 12,
     padding: 20,

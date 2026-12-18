@@ -1,10 +1,11 @@
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { ApiError, fetchPlans } from "@/api/client";
 import { useAuth } from "@/auth/auth-context";
 import { Button } from "@/components/button";
+import { Loading } from "@/components/loading";
 import { Screen } from "@/components/screen";
 import { colors, textStyles } from "@/constants/theme";
 import { formatDateTime } from "@/plans/form";
@@ -80,7 +81,7 @@ export default function ExplorePlansScreen() {
           <Button title="Try again" variant="secondary" onPress={loadPlans} />
         </View>
       ) : plans === null ? (
-        <ActivityIndicator color={colors.accent} style={styles.loading} />
+        <Loading />
       ) : plans.length === 0 ? (
         <View style={styles.message}>
           <Text style={textStyles.body}>No upcoming plans yet.</Text>
@@ -127,9 +128,6 @@ function PlanListItem({ plan }: { plan: Plan }) {
 }
 
 const styles = StyleSheet.create({
-  loading: {
-    marginTop: 24,
-  },
   message: {
     gap: 4,
     marginTop: 8,
