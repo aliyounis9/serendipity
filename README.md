@@ -107,7 +107,10 @@ The app sends HTTP requests to FastAPI. FastAPI validates the data using Pydanti
 
 Errors use standard status codes: 401 without a valid token, 403 for things you're not allowed to do (like cancelling someone else's plan), 404 for missing plans, 409 when a plan is full or has started, and 422 for invalid input.
 
-FastAPI also generates interactive API documentation at `/docs`, for example http://127.0.0.1:8000/docs locally.
+FastAPI also generates interactive API documentation:
+
+- Deployed: https://serendipity-api-vshd.onrender.com/docs (the first visit can take about 30 seconds while the server wakes up)
+- Locally: http://127.0.0.1:8000/docs, when the backend is running
 
 ## Database
 
