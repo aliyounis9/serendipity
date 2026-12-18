@@ -62,6 +62,21 @@ def get_plan(plan_id: uuid.UUID, db: DbSession) -> Plan:
     return plan
 
 
+@router.delete("/{plan_id}", status_code=status.HTTP_204_NO_CONTENT)
+def cancel_plan(plan_id: uuid.UUID, user: CurrentUserDep, db: DbSession) -> None:
+    # Locked like when joining, so nobody can join while the plan is being removed.
+    plan = db.scalar(select(Plan).where(Plan.id == plan_id).with_for_update())
+    if plan is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Plan not found")
+    if plan.organizer_id != user.id:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the organizer can cancel this plan")
+    if plan.starts_at <= datetime.now(UTC):
+        raise HTTPException(status.HTTP_409_CONFLICT, "This plan has already started")
+    # Also removes everyone's joins (the plan_participants rows).
+    db.delete(plan)
+    db.commit()
+
+
 @router.put("/{plan_id}/participants/me", response_model=PlanRead)
 def join_plan(plan_id: uuid.UUID, user: CurrentUserDep, db: DbSession) -> Plan:
     profile = db.get(Profile, user.id)

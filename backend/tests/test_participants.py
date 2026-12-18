@@ -214,6 +214,59 @@ def test_leaving_a_missing_plan_returns_404(client: TestClient, people: None):
     assert leave(client, uuid.uuid4(), PERSON_2).status_code == 404
 
 
+# --- Cancelling ---
+
+
+def cancel(client: TestClient, plan_id: uuid.UUID, user_id: uuid.UUID) -> httpx.Response:
+    return client.delete(f"/plans/{plan_id}", headers=bearer(user_id))
+
+
+def test_organizer_can_cancel_a_plan_and_everyones_joins_go_with_it(
+    client: TestClient, people: None, db_session: Session
+):
+    plan_id = create_plan(client)
+    join(client, plan_id, PERSON_2)
+
+    response = cancel(client, plan_id, ORGANIZER)
+
+    assert response.status_code == 204
+    assert response.content == b""
+    assert client.get(f"/plans/{plan_id}", headers=bearer(PERSON_2)).status_code == 404
+    assert client.get("/plans", headers=bearer(PERSON_2)).json() == []
+    assert count_participants(db_session, plan_id) == 0
+
+
+def test_only_the_organizer_can_cancel(client: TestClient, people: None, db_session: Session):
+    plan_id = create_plan(client)
+    join(client, plan_id, PERSON_2)
+
+    response = cancel(client, plan_id, PERSON_2)
+
+    assert response.status_code == 403
+    assert response.json()["detail"] == "Only the organizer can cancel this plan"
+    assert count_participants(db_session, plan_id) == 2
+
+
+def test_cant_cancel_a_plan_that_already_started(client: TestClient, people: None, db_session: Session):
+    plan_id = add_plan_directly(db_session, "started an hour ago", in_days(-1 / 24))
+
+    response = cancel(client, plan_id, ORGANIZER)
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == "This plan has already started"
+    assert count_participants(db_session, plan_id) == 1
+
+
+def test_cancelling_needs_a_token(client: TestClient, people: None):
+    plan_id = create_plan(client)
+
+    assert client.delete(f"/plans/{plan_id}").status_code == 401
+
+
+def test_cancelling_a_missing_plan_returns_404(client: TestClient, people: None):
+    assert cancel(client, uuid.uuid4(), ORGANIZER).status_code == 404
+
+
 # --- Two people, one spot ---
 
 
@@ -258,6 +311,19 @@ def test_two_people_cant_take_the_last_spot_at_once(
 def test_cors_allows_the_app_to_leave_plans(client: TestClient):
     response = client.options(
         f"/plans/{uuid.uuid4()}/participants/me",
+        headers={
+            "Origin": "http://localhost:8081",
+            "Access-Control-Request-Method": "DELETE",
+            "Access-Control-Request-Headers": "authorization",
+        },
+    )
+
+    assert response.status_code == 200
+
+
+def test_cors_allows_the_app_to_cancel_plans(client: TestClient):
+    response = client.options(
+        f"/plans/{uuid.uuid4()}",
         headers={
             "Origin": "http://localhost:8081",
             "Access-Control-Request-Method": "DELETE",
