@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import { supabase } from "@/auth/supabase";
 
 type AuthContextValue = {
-  // false when the Supabase env variables aren't set (e.g. the deployed site).
+  // false when the Supabase env variables aren't set.
   isAvailable: boolean;
   // true until the saved session (if any) has been loaded from storage.
   isLoading: boolean;

@@ -2,8 +2,9 @@ import { getAccessToken } from "@/auth/account";
 import type { NewPlan, PlaceSuggestion, Plan } from "@/types/plan";
 import type { Me, ProfileUpdate } from "@/types/profile";
 
-// Set in .env.local for local development (see .env.example).
-// When it's missing (e.g. the deployed site), plan features are turned off.
+// Set in .env.local for local development (see .env.example) and in Vercel's
+// environment variables for the deployed site. When it's missing, plan
+// features are turned off.
 export const API_URL = process.env.EXPO_PUBLIC_API_URL || undefined;
 
 // Long enough for the deployed server to wake up after being unused

@@ -7,7 +7,7 @@ import { useAuth } from "@/auth/auth-context";
 import { Screen } from "@/components/screen";
 import { colors, textStyles } from "@/constants/theme";
 
-// Plans need the local backend, so they only appear in builds where
+// Plans need the backend, so they only appear in builds where
 // EXPO_PUBLIC_API_URL is set.
 const PLANS_ENABLED = API_URL !== undefined;
 
