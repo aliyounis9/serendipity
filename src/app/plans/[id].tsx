@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
-import { ApiError, fetchPlan, joinPlan, leavePlan } from "@/api/client";
+import { ApiError, cancelPlan, fetchPlan, joinPlan, leavePlan } from "@/api/client";
 import { useAuth } from "@/auth/auth-context";
 import { Avatar } from "@/components/avatar";
 import { Button } from "@/components/button";
@@ -157,6 +157,10 @@ export default function PlanDetailsScreen() {
           onLeave={() => changeParticipation(leavePlan)}
         />
       ) : null}
+
+      {status === "organizing" && new Date(plan.starts_at) > new Date() ? (
+        <CancelPlan planId={plan.id} />
+      ) : null}
     </Screen>
   );
 }
@@ -206,6 +210,52 @@ function Participation({ status, isUpdating, error, onJoin, onLeave }: Participa
         </>
       );
   }
+}
+
+// Asks first: cancelling removes the plan for everyone who joined.
+function CancelPlan({ planId }: { planId: string }) {
+  const [isConfirming, setIsConfirming] = useState(false);
+  const [isCancelling, setIsCancelling] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function confirm() {
+    setError(null);
+    setIsCancelling(true);
+    try {
+      await cancelPlan(planId);
+      router.replace("/plans");
+    } catch (caught) {
+      setError(caught instanceof ApiError ? caught.message : "Something went wrong.");
+      setIsCancelling(false);
+    }
+  }
+
+  if (!isConfirming) {
+    return <Button title="Cancel plan" variant="secondary" onPress={() => setIsConfirming(true)} />;
+  }
+
+  return (
+    <View style={styles.confirm}>
+      <Text style={textStyles.body}>
+        Cancel this plan? It will be removed for everyone who joined.
+      </Text>
+      {error ? <Text style={styles.error}>{error}</Text> : null}
+      <Button
+        title={isCancelling ? "Cancelling…" : "Yes, cancel it"}
+        disabled={isCancelling}
+        onPress={confirm}
+      />
+      <Button
+        title="Keep plan"
+        variant="secondary"
+        disabled={isCancelling}
+        onPress={() => {
+          setError(null);
+          setIsConfirming(false);
+        }}
+      />
+    </View>
+  );
 }
 
 // Only shown next to a button. When there's no button, the status line
@@ -280,5 +330,9 @@ const styles = StyleSheet.create({
   error: {
     fontSize: 14,
     color: colors.notice,
+  },
+  confirm: {
+    gap: 4,
+    marginTop: 8,
   },
 });

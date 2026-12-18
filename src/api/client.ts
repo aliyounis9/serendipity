@@ -58,6 +58,11 @@ export function leavePlan(id: string, apiUrl = API_URL): Promise<Plan> {
   });
 }
 
+// Only the organizer can cancel. Everyone's joins are removed with the plan.
+export function cancelPlan(id: string, apiUrl = API_URL): Promise<void> {
+  return request<void>(apiUrl, `/plans/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
 // null means the user is signed in but hasn't set up a profile yet.
 export async function fetchMe(apiUrl = API_URL): Promise<Me | null> {
   try {
@@ -146,6 +151,10 @@ async function request<T>(
     clearTimeout(timeout);
   }
 
+  if (response.status === 204) {
+    // No Content: the request worked and there's no body to read.
+    return undefined as T;
+  }
   if (response.ok) {
     return (await response.json()) as T;
   }
@@ -168,7 +177,7 @@ async function request<T>(
     throw new ApiError("validation", "Some fields need attention.", toFieldErrors(body));
   }
   if (response.status === 404) {
-    throw new ApiError("not_found", "This plan doesn't exist.");
+    throw new ApiError("not_found", "This plan doesn't exist or was cancelled.");
   }
   throw new ApiError("server", "Something went wrong on the server. Please try again.");
 }

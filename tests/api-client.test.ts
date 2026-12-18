@@ -1,5 +1,6 @@
 import {
   ApiError,
+  cancelPlan,
   createPlan,
   fetchMe,
   fetchPlaceSuggestions,
@@ -322,6 +323,27 @@ describe("joining and leaving", () => {
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe(`http://api.test/plans/${plan.id}/participants/me`);
     expect(init.method).toBe("DELETE");
+  });
+
+  test("cancelPlan sends DELETE to the plan and handles the empty 204 reply", async () => {
+    getAccessTokenMock.mockResolvedValue("token-123");
+    const json = jest.fn();
+    fetchMock.mockReturnValue(Promise.resolve({ ok: true, status: 204, json }));
+
+    await expect(cancelPlan(plan.id, API)).resolves.toBeUndefined();
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe(`http://api.test/plans/${plan.id}`);
+    expect(init.method).toBe("DELETE");
+    expect(json).not.toHaveBeenCalled();
+  });
+
+  test("cancelling someone else's plan becomes forbidden with the server's reason", async () => {
+    getAccessTokenMock.mockResolvedValue("token-123");
+    fetchMock.mockReturnValue(respond(403, { detail: "Only the organizer can cancel this plan" }));
+
+    const error = await caught(cancelPlan(plan.id, API));
+    expect(error.kind).toBe("forbidden");
+    expect(error.message).toBe("Only the organizer can cancel this plan");
   });
 
   test("a 409 becomes conflict with the server's reason", async () => {
